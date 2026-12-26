@@ -10,9 +10,10 @@ java {
 }
 kotlin {
     jvmToolchain(21)
+    compilerOptions { moduleName.set("HarborColor") }
 }
 android {
-    compileSdk = 34
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         minSdk = 21
     }

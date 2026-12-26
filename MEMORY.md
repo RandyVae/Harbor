@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `f70b195d`（2026-12-26），未提交 1 个文件
+- Git：`feature/harbor-x-media` @ `49cd65f2`（2026-12-26），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 18:46 by `sync.py`
+- 最后同步：2026-12-26 21:21 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 界面并支持公开 X/Twitter 视频、图片和 GIF 下载。
-- 当前阶段：Harbor 2.0.0-alpha.10 ARM64 debug 包和 X 媒体修复已推送至公开仓库；15 项单元测试通过，公开 APK 与本地哈希一致。
-- 进行中：无。
-- 下一步：用户实际运行后如仍有问题，按真实 X 链接/接口错误继续排查。
-- 阻塞：实际媒体文件未下载用于验证；仅元数据验证成功。当前格式检查仍有 3 个既有未修改文件报格式不合规。
-- 最近一次更新：2026-12-26，Codex。yt-dlp 2026.10.21 对公开 X 视频返回 3 个格式；临时 live smoke tests 确认 FxTwitter 照片和 VxTwitter GIF 解析可用，均未获取媒体文件。Alpha 10 APK 直链返回 HTTP 200，远程哈希 `4432b90ff3e077db163b1c7062886cb8178253631496df2cbe39b06ea62ff798` 与本地相同；提交 `f70b195d` 已推送到 main 与 feature 分支。
+- 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 UI，并修复公开 X/Twitter 分享下载。
+- 当前阶段：Harbor 2.0.0-alpha.14 已修复 X HLS 音视频下载的 Android 长文件名失败。公开 SpaceX X 帖子在当前 APK 和 Android 17 上已成功下载并完成 H.264/AAC 全轨解码。
+- 进行中：无。alpha.14 源码与 ARM64 APK 已推送到 Harbor GitHub，变更 PR 已创建。
+- 下一步：由 PR review 确认后合入 `main`。如需正式签名安装包，配置 Harbor release keystore 后再发布。
+- 阻塞：完整 Android Lint 有 1 项既有 Belarus 复数资源错误和 190 条警告；X 图片/GIF 真实帖子下载尚未实机验收。Release APK 未配置正式签名，因此可安装预览包使用 debug 签名且 applicationId 带 `.debug`。
+- 最近一次更新：2026-12-26，Codex。24 项 JVM 单元测试、5 项 Android 17 instrumentation 均通过；单独串行的 Debug 与 R8 Release 构建成功。alpha.14 实际 X 分享下载 MP4 为 5,906,638 字节，含 1920×1080 H.264 8.066 秒视频轨和 AAC 双声道 8.149 秒音轨，`ffmpeg -xerror` 全轨解码通过。预览 APK SHA-256 为 `cdc03ad5a7dc2235efb38a52c00c190751718c66ed0347f3acc0f689c90b7d2c`。真实用户的其他 X 链接仍需按具体帖子核验。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -34,7 +34,13 @@
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
 
+- 2026-12-26：X 第一次分享显示主页或反复使用旧链接 → MainActivity 和 singleInstance QuickDownloadActivity 同时注册 SEND，QuickDownloadActivity 缺 onNewIntent → 只保留 QuickDownloadActivity 的 text/plain ACTION_SEND 匹配，并在复用窗口时取消旧解析、显示新链接。
+- 2026-12-26：API37 两倍字号横屏滤镜被空状态盖住、AppBar fling 无法滚动 → 测试遗漏字形放大窗口组合且 NestedScroll 先更新再计算位移 → 给当前菜单覆盖比自动截断测试，并新增 nested scroll fling 单元测试。
+- 2026-12-26：公开 X 原链接 2080826996490199070 在主机 yt-dlp 和 Android 37 Harbor 都实测可解析下载。Android 输出为单视频轨，尚未确认 AAC 音轨是否为源内容所需。
+
 - 2026-12-26：Android 模拟器采用单台串行验证，结束后执行 `adb emu kill`；X 接口 403 限制已记录，不能据单元测试宣称真实下载通过。
+- 2026-12-26：公开 X 视频默认请求 `bv*+ba/b`、合并为 MP4，并将 HLS 并发分片限制为 1。Android 17 模拟器实测确认下载文件保留了音频和视频轨。
+- 2026-12-26：Alpha.13 仍因长标题加 HLS 音轨 ID 超过 Android 单文件名长度上限而失败。yt-dlp `--trim-filenames` 仅针对 X 视频设置为 120 字符，并新增真实安装包下载回归。Alpha.14 实测通过，HLS 分片能写完，音视频合并后可完全解码。
 
 ## 权威来源（细节以这些文件为准）
 

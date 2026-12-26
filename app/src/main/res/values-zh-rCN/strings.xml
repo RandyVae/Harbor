@@ -438,6 +438,8 @@
     <string name="all">全部</string>
     <string name="select_multiple_link">从 %1$d 个链接中选择</string>
     <string name="download_queue">下载队列</string>
+    <string name="show_as_list">切换为列表视图</string>
+    <string name="show_as_grid">切换为网格视图</string>
     <string name="show_navigation_drawer">显示导航抽屉</string>
     <string name="resume">继续</string>
     <string name="delete">删除</string>

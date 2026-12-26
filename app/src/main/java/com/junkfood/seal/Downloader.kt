@@ -236,22 +236,21 @@ object Downloader {
             get(taskId)?.let { this.put(taskId, it.copy(state = CustomCommandTask.State.Canceled)) }
         }
 
-    fun onTaskError(errorReport: String, template: CommandTemplate, url: String) =
-        mutableTaskList.run {
-            val key = makeKey(url, template.name)
-            NotificationUtil.notifyError(
-                title = "",
-                notificationId = key.toNotificationId(),
-                report = errorReport,
+    fun onTaskError(errorReport: String, template: CommandTemplate, url: String) {
+        val key = makeKey(url, template.name)
+        NotificationUtil.notifyError(
+            title = "",
+            notificationId = key.toNotificationId(),
+            report = errorReport,
+        )
+        val oldValue = mutableTaskList[key] ?: return
+        mutableTaskList[key] =
+            oldValue.copy(
+                state = CustomCommandTask.State.Error(errorReport),
+                currentLine = errorReport,
+                output = oldValue.output + "\n" + errorReport,
             )
-            val oldValue = mutableTaskList[key] ?: return
-            mutableTaskList[key] =
-                oldValue.copy(
-                    state = CustomCommandTask.State.Error(errorReport),
-                    currentLine = errorReport,
-                    output = oldValue.output + "\n" + errorReport,
-                )
-        }
+    }
 
     private fun VideoInfo.toTask(playlistIndex: Int = 0, preferencesHash: Int): DownloadTaskItem =
         DownloadTaskItem(

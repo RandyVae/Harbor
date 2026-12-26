@@ -69,7 +69,7 @@ internal class TopBarNestedScrollConnection(
     }
 
     private suspend fun settleAppBar(velocity: Float): Velocity {
-        if (offset() < 0.01f) {
+        if ((velocity <= 0f && offset() <= 0f) || (velocity >= 0f && offset() >= maxOffset)) {
             return Velocity.Zero
         }
         var remainingVelocity = velocity
@@ -80,16 +80,17 @@ internal class TopBarNestedScrollConnection(
                 flingAnimationSpec
             ) {
                 val delta = value - lastValue
-                val newOffset = (offset() + delta).coerceIn(0f, maxOffset)
-
+                // The callback updates offset() synchronously. Measure from the previous frame.
+                val previousOffset = offset()
+                val newOffset = (previousOffset + delta).coerceIn(0f, maxOffset)
                 onOffsetUpdate(newOffset)
-                val consumed = abs(newOffset - offset())
+                val consumed = newOffset - previousOffset
                 lastValue = value
                 remainingVelocity = this.velocity
                 // avoid rounding errors and stop if anything is unconsumed
                 if (abs(delta - consumed) > 0.5f) this.cancelAnimation()
             }
         }
-        return Velocity(0f, remainingVelocity)
+        return Velocity(0f, velocity - remainingVelocity)
     }
 }

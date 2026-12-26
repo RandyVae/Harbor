@@ -14,6 +14,8 @@ import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSiz
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,50 +27,62 @@ import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Action
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SelectionState
+import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SheetState
+import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.SheetValue
 import com.junkfood.seal.ui.page.downloadv2.configure.FormatPage
 import com.junkfood.seal.ui.page.downloadv2.configure.PlaylistSelectionPage
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PreferenceUtil
-import com.junkfood.seal.util.matchUrlFromSharedText
+import com.junkfood.seal.util.sharedUrlFromText
 import com.junkfood.seal.util.setLanguage
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.koin.androidx.viewmodel.ext.android.getViewModel
 
-private const val TAG = "QuickDownloadActivity"
+private const val SAVED_SHARED_URL = "quick_download_shared_url"
+private const val SAVED_SHARE_GENERATION = "quick_download_share_generation"
 
 class QuickDownloadActivity : ComponentActivity() {
-    private var sharedUrlCached: String = ""
+    internal var currentSharedUrl: String = ""
+        private set
+
+    private var shareGeneration by mutableLongStateOf(0L)
+
+    internal lateinit var shareViewModel: DownloadDialogViewModel
+        private set
 
     private fun Intent.getSharedURL(): String? {
-        val intent = this
-
-        return when (intent.action) {
-            Intent.ACTION_VIEW -> {
-                intent.dataString
-            }
-
-            Intent.ACTION_SEND -> {
-                intent.getStringExtra(Intent.EXTRA_TEXT)?.let { sharedContent ->
-                    intent.removeExtra(Intent.EXTRA_TEXT)
-                    matchUrlFromSharedText(sharedContent)
-                }
-            }
-
-            else -> {
-                null
-            }
+        return when (this.action) {
+            Intent.ACTION_VIEW -> this.dataString?.let(::sharedUrlFromText)
+            Intent.ACTION_SEND -> sharedUrlFromText(sharedText())
+            else -> null
         }
     }
+
+    private fun Intent.sharedText(): String =
+        buildList {
+                getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.let { add(it) }
+                clipData?.let { clip ->
+                    for (index in 0 until clip.itemCount) {
+                        clip.getItemAt(index).text?.toString()?.let { add(it) }
+                        clip.getItemAt(index).uri?.toString()?.let { add(it) }
+                    }
+                }
+                dataString?.let { add(it) }
+            }
+            .joinToString("\n")
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getSharedURL()?.let { sharedUrlCached = it }
+        shareGeneration = savedInstanceState?.getLong(SAVED_SHARE_GENERATION) ?: 0L
+        currentSharedUrl =
+            savedInstanceState?.getString(SAVED_SHARED_URL)
+                ?: intent.getSharedURL().orEmpty()
 
-        if (sharedUrlCached.isEmpty()) {
+        if (currentSharedUrl.isEmpty()) {
             finish()
+            return
         }
 
         App.startService()
@@ -92,10 +106,15 @@ class QuickDownloadActivity : ComponentActivity() {
             runBlocking { setLanguage(PreferenceUtil.getLocaleFromPreference()) }
         }
 
-        val viewModel: DownloadDialogViewModel = getViewModel()
-        viewModel.postAction(Action.ShowSheet(listOf(sharedUrlCached)))
+        shareViewModel = getViewModel()
+        // A retained ViewModel may already be resolving media or waiting for a selection.
+        if (shareViewModel.sheetStateFlow.value == SheetState.InputUrl) {
+            shareViewModel.postAction(Action.ShowSheet(listOf(currentSharedUrl)))
+        }
 
         setContent {
+            val viewModel = shareViewModel
+            val ownerGeneration = shareGeneration
             SettingsProvider(calculateWindowSizeClass(this).widthSizeClass) {
                 SealTheme(
                     darkTheme = LocalDarkTheme.current.isDarkTheme(),
@@ -109,61 +128,97 @@ class QuickDownloadActivity : ComponentActivity() {
 
                     val state = viewModel.sheetStateFlow.collectAsStateWithLifecycle().value
 
-                    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                    val sheetState =
+                        key(ownerGeneration) {
+                            rememberModalBottomSheetState(skipPartiallyExpanded = true)
+                        }
 
                     val selectionState =
                         viewModel.selectionStateFlow.collectAsStateWithLifecycle().value
 
                     var showDialog by remember { mutableStateOf(false) }
 
-                    LaunchedEffect(sheetValue, selectionState) {
-                        if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
+                    LaunchedEffect(sheetValue, selectionState, ownerGeneration) {
+                        if (sheetValue == SheetValue.Expanded) {
                             showDialog = true
-                        } else if (sheetValue == DownloadDialogViewModel.SheetValue.Hidden) {
-                            launch { sheetState.hide() }
-                                .invokeOnCompletion {
-                                    showDialog = false
-                                    if (selectionState == SelectionState.Idle) {
-                                        this@QuickDownloadActivity.finish()
-                                    }
-                                }
+                        } else if (sheetValue == SheetValue.Hidden) {
+                            sheetState.hide()
+                            // A replacement share can arrive before the old hide animation ends.
+                            if (
+                                !isCurrentShare(ownerGeneration) ||
+                                    viewModel.sheetValueFlow.value != SheetValue.Hidden
+                            ) return@LaunchedEffect
+                            showDialog = false
+                            if (viewModel.selectionStateFlow.value == SelectionState.Idle) finish()
                         }
                     }
 
                     if (showDialog) {
-                        DownloadDialog(
-                            state = state,
-                            sheetState = sheetState,
-                            config = Config(),
-                            preferences = preferences,
-                            onPreferencesUpdate = { preferences = it },
-                            onActionPost = { viewModel.postAction(it) },
-                        )
+                        key(ownerGeneration) {
+                            DownloadDialog(
+                                state = state,
+                                sheetState = sheetState,
+                                config = Config(),
+                                preferences = preferences,
+                                onPreferencesUpdate = { preferences = it },
+                                onActionPost = {
+                                    if (isCurrentShare(ownerGeneration)) viewModel.postAction(it)
+                                },
+                            )
+                        }
                     }
 
+                    val dismissSelection = {
+                        if (
+                            isCurrentShare(ownerGeneration) &&
+                                viewModel.selectionStateFlow.value === selectionState
+                        ) {
+                            viewModel.postAction(Action.Reset)
+                            finish()
+                        }
+                    }
                     when (selectionState) {
                         is SelectionState.FormatSelection ->
                             FormatPage(
                                 state = selectionState,
-                                onDismissRequest = {
-                                    viewModel.postAction(Action.Reset)
-                                    this.finish()
-                                },
+                                onDismissRequest = dismissSelection,
                             )
 
                         SelectionState.Idle -> {}
                         is SelectionState.PlaylistSelection -> {
                             PlaylistSelectionPage(
                                 state = selectionState,
-                                onDismissRequest = {
-                                    viewModel.postAction(Action.Reset)
-                                    this.finish()
-                                },
+                                onDismissRequest = dismissSelection,
                             )
                         }
                     }
                 }
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString(SAVED_SHARED_URL, currentSharedUrl)
+        outState.putLong(SAVED_SHARE_GENERATION, shareGeneration)
+        super.onSaveInstanceState(outState)
+    }
+
+    private fun isCurrentShare(ownerGeneration: Long): Boolean =
+        ownerGeneration == shareGeneration && !isChangingConfigurations && !isDestroyed
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingShare(intent)
+    }
+
+    internal fun handleIncomingShare(intent: Intent) {
+        val url = intent.getSharedURL() ?: return
+        setIntent(intent)
+        currentSharedUrl = url
+        shareGeneration += 1
+        if (!::shareViewModel.isInitialized) {
+            shareViewModel = getViewModel()
+        }
+        shareViewModel.postAction(Action.ShowSheet(listOf(url)))
     }
 }

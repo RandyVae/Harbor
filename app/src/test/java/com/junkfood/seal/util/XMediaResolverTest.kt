@@ -153,6 +153,114 @@ class XMediaResolverTest {
     }
 
     @Test
+    fun fxTwitterPhotoSelectionSkipsVideoInMixedMediaPost() {
+        val response =
+            """
+            {
+              "tweet": {
+                "author": {"name": "Harbor Test"},
+                "media": {
+                  "photos": [
+                    {"type": "photo", "url": "https://pbs.twimg.com/media/photo?format=jpg&name=small"}
+                  ],
+                  "videos": [
+                    {"type": "video", "url": "https://video.twimg.com/ext_tw_video/video.mp4"}
+                  ]
+                }
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.IMAGE,
+            )
+
+        assertEquals(1, media.size)
+        assertEquals(XMediaKind.IMAGE, media.single().mediaKind)
+        assertEquals(
+            "https://pbs.twimg.com/media/photo?format=jpg&name=orig",
+            media.single().mediaUrl,
+        )
+    }
+
+    @Test
+    fun vxTwitterPhotoSelectionSkipsVideoInMixedMediaPost() {
+        val response =
+            """
+            {
+              "user_name": "Harbor Test",
+              "media_extended": [
+                {
+                  "type": "image",
+                  "url": "https://pbs.twimg.com/media/photo.png?format=png&name=small"
+                },
+                {
+                  "type": "video",
+                  "url": "https://video.twimg.com/ext_tw_video/video.mp4"
+                }
+              ]
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.IMAGE,
+            )
+
+        assertEquals(1, media.size)
+        assertEquals(XMediaKind.IMAGE, media.single().mediaKind)
+        assertEquals(
+            "https://pbs.twimg.com/media/photo.png?format=png&name=orig",
+            media.single().mediaUrl,
+        )
+    }
+
+    @Test
+    fun fxTwitterGifSelectionUsesOnlyAnimatedGifItems() {
+        val response =
+            """
+            {
+              "tweet": {
+                "media": {
+                  "all": [
+                    {
+                      "type": "video",
+                      "url": "https://video.twimg.com/ext_tw_video/regular.mp4"
+                    },
+                    {
+                      "type": "gif",
+                      "url": "https://video.twimg.com/tweet_video/animated.mp4"
+                    }
+                  ]
+                }
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.GIF,
+            )
+
+        assertEquals(1, media.size)
+        assertEquals(XMediaKind.GIF, media.single().mediaKind)
+        assertEquals("https://video.twimg.com/tweet_video/animated.mp4", media.single().mediaUrl)
+    }
+
+    @Test
     fun vxTwitterFallbackExtractsAnimatedGifMp4() {
         val response =
             """

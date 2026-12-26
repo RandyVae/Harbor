@@ -1,6 +1,5 @@
 package com.junkfood.seal.ui.page.settings.network
 
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,7 +31,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.core.text.isDigitsOnly
 import com.junkfood.seal.R
@@ -132,7 +129,6 @@ fun ConcurrentDownloadDialog(onDismissRequest: () -> Unit) {
         title = { Text(stringResource(R.string.concurrent_download)) },
         text = {
             Column {
-                val interactionSource = remember { MutableInteractionSource() }
                 Text(text = stringResource(R.string.concurrent_download_num, count))
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -142,13 +138,6 @@ fun ConcurrentDownloadDialog(onDismissRequest: () -> Unit) {
                     onValueChange = { concurrentFragments = it },
                     steps = 2,
                     valueRange = 0f..1f,
-                    thumb = {
-                        SliderDefaults.Thumb(
-                            modifier = Modifier,
-                            interactionSource = interactionSource,
-                            thumbSize = DpSize(4.dp, 32.dp),
-                        )
-                    },
                 )
             }
         },

@@ -1,4 +1,4 @@
-@file:Suppress("UnstableApiUsage")
+@file:Suppress("UnstableApiUsage", "DEPRECATION")
 
 import com.android.build.api.variant.FilterConfiguration
 import java.io.FileInputStream
@@ -18,7 +18,7 @@ val keystorePropertiesFile: File = rootProject.file("keystore.properties")
 
 val splitApks = !project.hasProperty("noSplits")
 
-val abiFilterList = (properties["ABI_FILTERS"] as String).split(';')
+val abiFilterList = providers.gradleProperty("ABI_FILTERS").get().split(';')
 
 val abiCodes = mapOf("armeabi-v7a" to 1, "arm64-v8a" to 2, "x86" to 3, "x86_64" to 4)
 
@@ -26,7 +26,7 @@ val baseVersionName = currentVersion.name
 val currentVersionCode = currentVersion.code.toInt()
 
 android {
-    compileSdk = 35
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
 
     if (keystorePropertiesFile.exists()) {
         val keystoreProperties = Properties()
@@ -41,13 +41,16 @@ android {
         }
     }
 
-    buildFeatures { buildConfig = true }
+    buildFeatures {
+        buildConfig = true
+        resValues = true
+    }
 
     defaultConfig {
         applicationId = "com.harbor.downloader"
         minSdk = 24
-        targetSdk = 35
-        versionCode = 200_000_200
+        targetSdk = 37
+        versionCode = 200_000_400
         check(versionCode == currentVersionCode)
 
         versionName = baseVersionName
@@ -105,9 +108,6 @@ android {
             }
         }
         debug {
-            if (keystorePropertiesFile.exists()) {
-                signingConfig = signingConfigs.getByName("githubPublish")
-            }
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
             resValue("string", "app_name", "Harbor Debug")
@@ -143,8 +143,6 @@ android {
         }
     }
 
-    kotlinOptions { freeCompilerArgs = freeCompilerArgs + "-opt-in=kotlin.RequiresOptIn" }
-
     packaging {
         resources { excludes += "/META-INF/{AL2.0,LGPL2.1}" }
         jniLibs.useLegacyPackaging = true
@@ -156,7 +154,13 @@ android {
 
 ktfmt { kotlinLangStyle() }
 
-kotlin { jvmToolchain(21) }
+kotlin {
+    jvmToolchain(21)
+    compilerOptions {
+        moduleName.set("HarborApp")
+        freeCompilerArgs.add("-opt-in=kotlin.RequiresOptIn")
+    }
+}
 
 dependencies {
     implementation(project(":color"))

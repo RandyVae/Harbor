@@ -20,8 +20,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.outlined.Add
@@ -57,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -79,12 +82,13 @@ import com.junkfood.seal.ui.component.OutlinedDismissButton
 import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Action
 import com.junkfood.seal.ui.theme.ErrorTonalPalettes
-import com.junkfood.seal.util.XMediaResolver
 import com.junkfood.seal.util.findURLsFromString
+import com.junkfood.seal.util.xPostUrlFromText
 
 @Composable
 fun InputUrlPage(
     modifier: Modifier = Modifier,
+    initialUrl: String = "",
     config: Config,
     onConfigUpdate: (Config) -> Unit,
     onActionPost: (Action) -> Unit,
@@ -93,9 +97,11 @@ fun InputUrlPage(
     val urlList = remember { mutableStateListOf<String>() }
     val savedLinks = remember(config) { mutableStateListOf<String>() }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(initialUrl) {
+        urlList.clear()
+        // A share already contains the selected post. Do not read the user's clipboard here.
+        if (initialUrl.isNotEmpty()) return@LaunchedEffect
         clipboardManager.getText()?.let {
-            urlList.clear()
             urlList.addAll(findURLsFromString(it.toString()).toSet())
         }
     }
@@ -104,6 +110,7 @@ fun InputUrlPage(
 
     InputUrlPageImpl(
         modifier = modifier,
+        initialUrl = initialUrl,
         urlListFromClipboard = urlList,
         savedLinks = savedLinks,
         onSaveLink = { savedLinks.add(it) },
@@ -133,6 +140,7 @@ private fun InputUrlPreview() {
 @Composable
 private fun InputUrlPageImpl(
     modifier: Modifier = Modifier,
+    initialUrl: String = "",
     urlListFromClipboard: List<String>,
     savedLinks: List<String> = emptyList(),
     onSaveLink: (String) -> Unit = {},
@@ -140,13 +148,14 @@ private fun InputUrlPageImpl(
     onActionPost: (Action) -> Unit,
 ) {
 
-    var url by remember { mutableStateOf("") }
-    var selectedXMediaKind by remember { mutableStateOf(XMediaKind.VIDEO) }
+    var url by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
+    var selectedXMediaKind by rememberSaveable(initialUrl) { mutableStateOf(XMediaKind.VIDEO) }
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSavedUrlDialog by remember { mutableStateOf(false) }
-    val isXStatus = XMediaResolver.isXStatusUrl(url.trim())
+    val xPostUrl = remember(url) { xPostUrlFromText(url.trim()) }
+    val isXStatus = xPostUrl != null
 
-    Column(modifier = modifier) {
+    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         Header(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
             title = stringResource(R.string.new_task),
@@ -301,7 +310,7 @@ private fun InputUrlPageImpl(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
                 text = stringResource(if (isXStatus) R.string.download else R.string.proceed),
             ) {
-                val normalizedUrl = url.trim()
+                val normalizedUrl = xPostUrl ?: url.trim()
                 if (isXStatus) {
                     onActionPost(Action.DownloadXMedia(normalizedUrl, selectedXMediaKind))
                 } else {

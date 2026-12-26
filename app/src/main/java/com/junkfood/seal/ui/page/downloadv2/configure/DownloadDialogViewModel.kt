@@ -12,6 +12,7 @@ import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.XMediaResolver
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,7 +24,13 @@ import kotlinx.coroutines.withContext
 private const val TAG = "DownloadDialogViewModel"
 
 internal sealed interface XMediaDownloadRoute {
-    data class YtDlp(val url: String) : XMediaDownloadRoute
+    data class YtDlp(val url: String) : XMediaDownloadRoute {
+        fun videoPreset(preferences: DownloadUtil.DownloadPreferences) =
+            DownloadDialogViewModel.Action.DownloadWithPreset(
+                urlList = listOf(url),
+                preferences = preferences.copy(extractAudio = false),
+            )
+    }
 
     data class ResolveDirectMedia(val url: String, val mediaKind: XMediaKind) : XMediaDownloadRoute
 }
@@ -102,6 +109,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private val mSheetStateFlow: MutableStateFlow<SheetState> =
         MutableStateFlow(SheetState.InputUrl)
     private val mSheetValueFlow: MutableStateFlow<SheetValue> = MutableStateFlow(SheetValue.Hidden)
+    private var requestGeneration = 0L
 
     val selectionStateFlow = mSelectionStateFlow.asStateFlow()
     val sheetStateFlow = mSheetStateFlow.asStateFlow()
@@ -128,20 +136,21 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     }
 
     private fun proceedWithUrls(action: Action.ProceedWithURLs) {
+        cancel()
         mSheetStateFlow.update { SheetState.Configure(action.urlList) }
     }
 
     private fun fetchPlaylist(action: Action.FetchPlaylist) {
         val (url, preferences) = action
 
-        val job =
-            viewModelScope.launch(Dispatchers.IO) {
+        startLoading(taskKey = "FetchPlaylist_$url") { generation ->
                 DownloadUtil.getPlaylistOrVideoInfo(
                         playlistURL = url,
                         downloadPreferences = preferences,
                     )
                     .onSuccess { info ->
                         withContext(Dispatchers.Main) {
+                            if (!isCurrentRequest(generation)) return@withContext
                             when (info) {
                                 is PlaylistResult -> {
                                     mSelectionStateFlow.update {
@@ -155,21 +164,19 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                                     }
                                 }
                             }
-                            hideDialog()
+                            finishLoadingRequest(generation)
                         }
                     }
                     .onFailure { th ->
-                        mSheetStateFlow.update { SheetState.Error(action = action, throwable = th) }
+                        showRequestError(generation, action, th)
                     }
             }
-        mSheetStateFlow.update { SheetState.Loading(taskKey = "FetchPlaylist_$url", job = job) }
     }
 
     private fun fetchFormat(action: Action.FetchFormats) {
         val (url, audioOnly, preferences) = action
 
-        val job =
-            viewModelScope.launch(Dispatchers.IO) {
+        startLoading(taskKey = "FetchFormat_$url") { generation ->
                 DownloadUtil.fetchVideoInfoFromUrl(
                         url = url,
                         preferences = preferences.copy(extractAudio = audioOnly),
@@ -177,37 +184,32 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                     )
                     .onSuccess { info ->
                         withContext(Dispatchers.Main) {
+                            if (!isCurrentRequest(generation)) return@withContext
                             mSelectionStateFlow.update {
                                 SelectionState.FormatSelection(info = info)
                             }
-                            hideDialog()
+                            finishLoadingRequest(generation)
                         }
                     }
                     .onFailure { th ->
-                        withContext(Dispatchers.Main) {
-                            mSheetStateFlow.update { SheetState.Error(action, throwable = th) }
-                        }
+                        showRequestError(generation, action, th)
                     }
             }
-
-        mSheetStateFlow.update { SheetState.Loading(taskKey = "FetchFormat_$url", job = job) }
     }
 
     private fun downloadWithPreset(
         urlList: List<String>,
         preferences: DownloadUtil.DownloadPreferences,
     ) {
+        cancel()
         urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
-        hideDialog()
+        mSheetValueFlow.update { SheetValue.Hidden }
     }
 
     private fun downloadXMedia(action: Action.DownloadXMedia) {
         val preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
         when (val route = xMediaDownloadRoute(action)) {
-            is XMediaDownloadRoute.YtDlp -> {
-                downloadWithPreset(listOf(route.url), preferences)
-                return
-            }
+            is XMediaDownloadRoute.YtDlp -> postAction(route.videoPreset(preferences))
 
             is XMediaDownloadRoute.ResolveDirectMedia -> {
                 resolveAndQueueXMedia(route, preferences, action)
@@ -220,29 +222,24 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         preferences: DownloadUtil.DownloadPreferences,
         action: Action.DownloadXMedia,
     ) {
-        val job =
-            viewModelScope.launch(Dispatchers.IO) {
+        startLoading(taskKey = "XMedia:${action.url}") { generation ->
                 try {
                     val media = XMediaResolver.resolve(route.url, route.mediaKind)
                     withContext(Dispatchers.Main) {
+                        if (!isCurrentRequest(generation)) return@withContext
                         media.forEach { item ->
                             downloader.enqueue(
                                 Task(url = route.url, type = item, preferences = preferences)
                             )
                         }
-                        hideDialog()
+                        finishLoadingRequest(generation)
                     }
                 } catch (cancellation: CancellationException) {
                     throw cancellation
                 } catch (exception: Exception) {
-                    withContext(Dispatchers.Main) {
-                        mSheetStateFlow.update {
-                            SheetState.Error(action = action, throwable = exception)
-                        }
-                    }
+                    showRequestError(generation, action, exception)
                 }
             }
-        mSheetStateFlow.update { SheetState.Loading(taskKey = "XMedia:${action.url}", job = job) }
     }
 
     private fun runCommand(
@@ -250,6 +247,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         template: CommandTemplate,
         preferences: DownloadUtil.DownloadPreferences,
     ) {
+        cancel()
         val task =
             Task(
                 url = url,
@@ -257,20 +255,16 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 preferences = preferences,
             )
         downloader.enqueue(task)
+        mSheetValueFlow.update { SheetValue.Hidden }
     }
 
     private fun hideDialog() {
+        cancel()
         mSheetValueFlow.update { SheetValue.Hidden }
-        when (sheetState) {
-            is SheetState.Loading -> {
-                cancel()
-            }
-
-            else -> {}
-        }
     }
 
     private fun showDialog(action: Action.ShowSheet) {
+        resetSelectionState()
         val urlList = action.urlList
         if (!urlList.isNullOrEmpty()) {
             mSheetStateFlow.update { SheetState.Configure(urlList) }
@@ -281,23 +275,48 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     }
 
     private fun cancel(): Boolean {
-        return when (val state = sheetState) {
-            is SheetState.Loading -> {
-                val res =
-                    if (state.taskKey.startsWith("XMedia:")) {
-                        state.job.cancel()
-                        true
-                    } else YoutubeDL.destroyProcessById(id = state.taskKey)
-                if (res) {
-                    if (!state.taskKey.startsWith("XMedia:")) state.job.cancel()
-                }
-                return res
+        requestGeneration += 1
+        val loading = sheetState as? SheetState.Loading ?: return false
+        val processStopped =
+            loading.taskKey.startsWith("XMedia:") ||
+                YoutubeDL.destroyProcessById(id = loading.taskKey)
+        loading.job.cancel()
+        return processStopped
+    }
+
+    private fun startLoading(taskKey: String, request: suspend (Long) -> Unit) {
+        cancel()
+        val generation = requestGeneration
+        val job = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            request(generation)
+        }
+        mSheetStateFlow.update { SheetState.Loading(taskKey = taskKey, job = job) }
+        job.start()
+    }
+
+    private fun isCurrentRequest(generation: Long): Boolean = generation == requestGeneration
+
+    private suspend fun showRequestError(
+        generation: Long,
+        action: Action,
+        throwable: Throwable,
+    ) {
+        if (throwable is CancellationException) throw throwable
+        withContext(Dispatchers.Main) {
+            if (isCurrentRequest(generation)) {
+                mSheetStateFlow.update { SheetState.Error(action, throwable) }
             }
-            else -> false
         }
     }
 
+    private fun finishLoadingRequest(generation: Long) {
+        if (!isCurrentRequest(generation)) return
+        requestGeneration += 1
+        mSheetValueFlow.update { SheetValue.Hidden }
+    }
+
     private fun resetSelectionState() {
+        cancel()
         mSelectionStateFlow.update { SelectionState.Idle }
     }
 }

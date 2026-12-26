@@ -3,32 +3,36 @@ package com.junkfood.seal.ui.page.downloadv2
 import android.content.res.Configuration
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Cancel
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Error
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material3.Card
@@ -55,7 +59,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -143,36 +147,27 @@ fun VideoListItem(
     stateIndicator: @Composable (() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
-    Row(modifier = modifier.height(IntrinsicSize.Min), verticalAlignment = Alignment.Top) {
-        Box(modifier = Modifier) {
-            ListItemImage(modifier = Modifier, thumbnailModel = thumbnailModel)
+    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        // Share the available width on phones and cap the thumbnail on wider screens.
+        Box(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.38f)) {
+            ListItemImage(thumbnailModel = thumbnailModel)
             VideoInfoLabel(
                 modifier = Modifier.align(Alignment.BottomEnd),
                 duration = duration,
                 fileSizeApprox = fileSizeApprox,
             )
         }
-        Box {
-            Column(modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
-                TitleText(
-                    modifier = Modifier,
-                    title = title,
-                    uploader = uploader,
-                    contentPadding = PaddingValues(),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                stateIndicator?.invoke()
-            }
-            IconButton(
-                onButtonClick,
-                modifier = Modifier.align(Alignment.BottomEnd).offset(x = 8.dp, y = 8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreVert,
-                    contentDescription = stringResource(R.string.show_more_actions),
-                    modifier = Modifier.size(20.dp),
-                )
-            }
+        Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            TitleText(title = title, uploader = uploader, contentPadding = PaddingValues())
+            Spacer(modifier = Modifier.height(4.dp))
+            stateIndicator?.invoke()
+        }
+        IconButton(onClick = onButtonClick) {
+            Icon(
+                imageVector = Icons.Outlined.MoreVert,
+                contentDescription = stringResource(R.string.show_more_actions),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -309,26 +304,18 @@ private fun CardImage(modifier: Modifier = Modifier, thumbnailModel: Any? = null
 }
 
 @Composable
-private fun ListItemImage(modifier: Modifier = Modifier, thumbnailModel: Any? = null) {
+private fun ListItemImage(thumbnailModel: Any?) {
+    val thumbnail =
+        Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(MaterialTheme.shapes.extraSmall)
     if (thumbnailModel != null) {
         AsyncImageImpl(
             model = thumbnailModel,
-            modifier =
-                Modifier.width(160.dp)
-                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
-                    .clip(MaterialTheme.shapes.extraSmall),
+            modifier = thumbnail,
             contentScale = ContentScale.Crop,
             contentDescription = null,
         )
     } else {
-        Box(
-            modifier =
-                modifier
-                    .width(160.dp)
-                    .aspectRatio(16f / 9f, matchHeightConstraintsFirst = true)
-                    .clip(MaterialTheme.shapes.extraSmall)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHighest)
-        ) {}
+        Box(modifier = thumbnail.background(MaterialTheme.colorScheme.surfaceContainerHighest))
     }
 }
 
@@ -347,16 +334,12 @@ private fun TitleText(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
         )
         Text(
             modifier = Modifier.padding(top = 3.dp),
             text = uploader,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -406,7 +389,7 @@ fun ListItemStateText(
         transitionSpec = {
             materialSharedAxisY(initialOffsetY = { it / 5 }, targetOffsetY = { -it / 5 })
         },
-        contentKey = { it::class.simpleName },
+        contentKey = { it::class },
     ) { downloadState ->
         val text =
             when (downloadState) {
@@ -417,9 +400,9 @@ fun ListItemStateText(
                 Idle -> stringResource(R.string.status_enqueued)
                 ReadyWithInfo -> stringResource(R.string.status_enqueued)
                 is Running -> {
-                    val progress = downloadState.progress
-                    if (progress >= 0) {
-                        "%.1f %%".format(downloadState.progress * 100)
+                    val progress = queueProgress(downloadState.progress)
+                    if (progress != null) {
+                        "%.1f %%".format(progress * 100)
                     } else {
                         stringResource(R.string.status_downloading)
                     }
@@ -458,12 +441,17 @@ fun ListItemStateText(
                     CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
                 }
                 is Running -> {
-                    val progress = downloadState.progress
-                    CircularProgressIndicator(
-                        progress = { progress },
-                        modifier = sizeModifier,
-                        strokeWidth = 2.5.dp,
-                    )
+                    val progress = queueProgress(downloadState.progress)
+                    if (progress == null) {
+                        CircularProgressIndicator(modifier = sizeModifier, strokeWidth = 2.5.dp)
+                    } else {
+                        val animated = animatedQueueProgress(progress)
+                        CircularProgressIndicator(
+                            progress = { animated.value },
+                            modifier = sizeModifier,
+                            strokeWidth = 2.5.dp,
+                        )
+                    }
                 }
             }
 
@@ -522,32 +510,53 @@ fun ActionButton(
     modifier: Modifier = Modifier,
     downloadState: Task.DownloadState,
     onActionPost: (UiAction) -> Unit,
-) =
-    when (downloadState) {
-        is Error -> {
-            RestartButton(modifier = modifier) { onActionPost(UiAction.Resume) }
-        }
-        is Canceled -> {
-            ResumeButton(modifier = modifier, downloadState.progress) {
-                onActionPost(UiAction.Resume)
+) {
+    AnimatedContent(
+        targetState = downloadState,
+        transitionSpec = {
+            (fadeIn(tween(160)) + scaleIn(initialScale = 0.92f, animationSpec = tween(160)))
+                .togetherWith(
+                    fadeOut(tween(100)) +
+                        scaleOut(targetScale = 0.96f, animationSpec = tween(100))
+                )
+        },
+        contentKey = { state ->
+            when (state) {
+                is Error -> "retry"
+                is Canceled -> "resume"
+                is Completed -> "open"
+                else -> "progress"
             }
-        }
-        is Completed -> {
-            PlayVideoButton(modifier = modifier) {
-                onActionPost(UiAction.OpenFile(downloadState.filePath))
+        },
+        label = "download action button",
+    ) { state ->
+        when (state) {
+            is Error -> {
+                RestartButton(modifier = modifier) { onActionPost(UiAction.Resume) }
             }
-        }
-        is FetchingInfo,
-        ReadyWithInfo,
-        Idle -> {
-            ProgressButton(modifier = modifier, progress = -1f) { onActionPost(UiAction.Cancel) }
-        }
-        is Running -> {
-            ProgressButton(modifier = modifier, progress = downloadState.progress) {
-                onActionPost(UiAction.Cancel)
+            is Canceled -> {
+                ResumeButton(modifier = modifier, progress = state.progress) {
+                    onActionPost(UiAction.Resume)
+                }
+            }
+            is Completed -> {
+                PlayVideoButton(modifier = modifier) {
+                    onActionPost(UiAction.OpenFile(state.filePath))
+                }
+            }
+            is FetchingInfo,
+            ReadyWithInfo,
+            Idle -> {
+                ProgressButton(modifier = modifier, progress = -1f) { onActionPost(UiAction.Cancel) }
+            }
+            is Running -> {
+                ProgressButton(modifier = modifier, progress = state.progress) {
+                    onActionPost(UiAction.Cancel)
+                }
             }
         }
     }
+}
 
 @Composable
 private fun ResumeButton(
@@ -563,11 +572,11 @@ private fun ResumeButton(
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
     ) {
-        if (progress != null) {
+        progress?.let(::queueProgress)?.let { value ->
             CircularProgressIndicator(
-                progress = { progress },
+                progress = { value },
                 modifier = Modifier.size(IconButtonSize).align(Alignment.Center),
                 color = ActionButtonContentColor,
                 trackColor = Color.Transparent,
@@ -576,7 +585,7 @@ private fun ResumeButton(
         }
         Icon(
             imageVector = Icons.Rounded.Download,
-            contentDescription = stringResource(R.string.restart),
+            contentDescription = stringResource(R.string.resume),
             modifier = Modifier.size(IconSize).align(Alignment.Center),
             tint = ActionButtonContentColor,
         )
@@ -593,7 +602,7 @@ fun RestartButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
     ) {
         Icon(
             imageVector = Icons.Rounded.RestartAlt,
@@ -623,14 +632,21 @@ private fun PlayVideoButton(modifier: Modifier = Modifier, onClick: () -> Unit) 
     }
 }
 
+// yt-dlp reports a negative value when the total size is still unknown.
+internal fun queueProgress(value: Float): Float? =
+    value.takeIf { it.isFinite() && it >= 0f }?.coerceAtMost(1f)
+
+@Composable
+private fun animatedQueueProgress(value: Float) =
+    animateFloatAsState(
+        targetValue = value,
+        animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
+        label = "download progress",
+    )
+
 @Composable
 private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onClick: () -> Unit) {
-    val animatedProgress by
-        animateFloatAsState(
-            progress,
-            animationSpec = ProgressIndicatorDefaults.ProgressAnimationSpec,
-            label = "progress",
-        )
+    val fraction = queueProgress(progress)
     val background = ActionButtonContainerColor
 
     Box(
@@ -639,17 +655,18 @@ private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onCli
                 .size(IconButtonSize)
                 .clip(CircleShape)
                 .drawBehind { drawCircle(background) }
-                .clickable(onClickLabel = stringResource(R.string.cancel), onClick = onClick)
+                .clickable(role = Role.Button, onClick = onClick)
     ) {
-        if (progress < 0) {
+        if (fraction == null) {
             CircularProgressIndicator(
                 modifier = Modifier.size(IconButtonSize).align(Alignment.Center),
                 color = ActionButtonContentColor,
                 trackColor = Color.Transparent,
             )
         } else {
+            val animated = animatedQueueProgress(fraction)
             CircularProgressIndicator(
-                { animatedProgress },
+                progress = { animated.value },
                 modifier = Modifier.size(IconButtonSize).align(Alignment.Center),
                 color = ActionButtonContentColor,
                 gapSize = 0.dp,
@@ -657,8 +674,8 @@ private fun ProgressButton(modifier: Modifier = Modifier, progress: Float, onCli
             )
         }
         Icon(
-            imageVector = Icons.Rounded.Pause,
-            contentDescription = null,
+            imageVector = Icons.Outlined.Close,
+            contentDescription = stringResource(R.string.cancel),
             modifier = Modifier.align(Alignment.Center).size(IconSize),
             tint = ActionButtonContentColor,
         )

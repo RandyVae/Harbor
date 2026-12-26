@@ -3,6 +3,7 @@ package com.junkfood.seal.util
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteDatabase.OPEN_READONLY
 import android.media.MediaCodecList
+import android.media.MediaScannerConnection
 import android.os.Build
 import android.util.Log
 import android.webkit.CookieManager
@@ -42,6 +43,7 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
 import java.io.File
 import java.util.Locale
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -76,6 +78,16 @@ object DownloadUtil {
     const val EXTENSION = ".%(ext)s"
 
     private const val ID = "[%(id)s]"
+
+    private const val X_VIDEO_FORMAT_SELECTOR = "bv*+ba/b"
+
+    private const val X_VIDEO_FILENAME_MAX_LENGTH = 120
+
+    // Leave byte room for the status ID, separate audio, fragment and .part suffixes.
+    private const val X_BASENAME = "%(title).96B"
+    private const val X_PATH_MARKER = "HarborFile="
+
+    private val xMediaOutputLock = Any()
 
     private const val CLIP_TIMESTAMP = "%(section_start)d-%(section_end)d"
 
@@ -158,7 +170,7 @@ object DownloadUtil {
         with(preferences) {
             val request =
                 YoutubeDLRequest(url).apply {
-                    addOption("-o", BASENAME)
+                    addOption("-o", if (XMediaResolver.isXStatusUrl(url)) X_BASENAME else BASENAME)
                     if (restrictFilenames) {
                         addOption("--restrict-filenames")
                     }
@@ -446,7 +458,8 @@ object DownloadUtil {
         this.addOption("--downloader", "libaria2c.so")
 
     private fun YoutubeDLRequest.addOptionsForVideoDownloads(
-        downloadPreferences: DownloadPreferences
+        downloadPreferences: DownloadPreferences,
+        isXStatusUrl: Boolean,
     ): YoutubeDLRequest =
         this.apply {
             downloadPreferences.run {
@@ -458,6 +471,9 @@ object DownloadUtil {
                         addOption("--audio-multistreams")
                     }
                 } else {
+                    xVideoFormatSelector(isXStatusUrl, formatIdString)?.let { selector ->
+                        addOption("-f", selector)
+                    }
                     applyFormatSorter(this, toFormatSorter())
                 }
                 if (downloadSubtitle) {
@@ -489,6 +505,10 @@ object DownloadUtil {
                 if (mergeToMkv) {
                     addOption("--remux-video", "mkv")
                     addOption("--merge-output-format", "mkv")
+                } else {
+                    xVideoMergeOutputFormat(isXStatusUrl, mergeToMkv)?.let { outputFormat ->
+                        addOption("--merge-output-format", outputFormat)
+                    }
                 }
                 if (embedThumbnail) {
                     addOption("--embed-thumbnail")
@@ -496,6 +516,19 @@ object DownloadUtil {
                 if (videoClips.isEmpty()) addOption("--embed-chapters")
             }
         }
+
+    // X often exposes audio and video as separate HLS formats, so its default must request both.
+    internal fun xVideoFormatSelector(isXStatusUrl: Boolean, selectedFormat: String): String? =
+        if (isXStatusUrl) selectedFormat.ifBlank { X_VIDEO_FORMAT_SELECTOR } else null
+
+    internal fun xVideoFilenameLimit(isXStatusUrl: Boolean): Int? =
+        if (isXStatusUrl) X_VIDEO_FILENAME_MAX_LENGTH else null
+
+    internal fun xVideoMergeOutputFormat(isXStatusUrl: Boolean, mergeToMkv: Boolean): String? =
+        if (!isXStatusUrl) null else if (mergeToMkv) "mkv" else "mp4"
+
+    internal fun xVideoConcurrentFragments(isXStatusUrl: Boolean, configuredFragments: Int): Int =
+        if (isXStatusUrl) 1 else configuredFragments
 
     @CheckResult
     private fun DownloadPreferences.toAudioFormatSorter(): String =
@@ -690,13 +723,21 @@ object DownloadUtil {
                             Throwable(context.getString(R.string.fetch_info_error_msg))
                         )
                 }
+            val isXStatusUrl = XMediaResolver.isXStatusUrl(url)
+            val captureXOutput = isXStatusUrl && !sdcard && !splitByChapter && videoClips.isEmpty()
             val request = YoutubeDLRequest(url)
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
 
-            request
+            val result = request
                 .apply {
                     addOption("--no-mtime")
+                    if (captureXOutput) {
+                        // The post title may differ from the sanitized, trimmed and merged filename.
+                        addOption("--print", "after_move:${X_PATH_MARKER}%(filepath)s")
+                        addOption("--progress")
+                        addOption("--no-simulate")
+                    }
                     //                addOption("-v")
                     if (cookies) {
                         enableCookies(userAgentString)
@@ -741,11 +782,17 @@ object DownloadUtil {
                     } else {
                         addOption("--no-playlist")
                     }
+                    xVideoFilenameLimit(isXStatusUrl)?.let { filenameLimit ->
+                        addOption("--trim-filenames", filenameLimit)
+                    }
 
                     if (aria2c) {
                         enableAria2c()
                     } else if (concurrentFragments > 1) {
-                        addOption("--concurrent-fragments", concurrentFragments)
+                        addOption(
+                            "--concurrent-fragments",
+                            xVideoConcurrentFragments(isXStatusUrl, concurrentFragments),
+                        )
                     }
 
                     if (extractAudio || (videoInfo.vcodec == "none")) {
@@ -759,7 +806,10 @@ object DownloadUtil {
                     } else {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
                         else pathBuilder.append(videoDownloadDir)
-                        addOptionsForVideoDownloads(downloadPreferences)
+                        addOptionsForVideoDownloads(
+                            downloadPreferences,
+                            isXStatusUrl = isXStatusUrl,
+                        )
                     }
                     if (sponsorBlock) {
                         addOption("--sponsorblock-remove", sponsorBlockCategory)
@@ -805,7 +855,8 @@ object DownloadUtil {
                             OUTPUT_TEMPLATE_CLIPS
                         }
 
-                    addOption("-o", outputBuilder.append(output).toString())
+                    val template = if (isXStatusUrl) output.replace(BASENAME, X_BASENAME) else output
+                    addOption("-o", outputBuilder.append(template).toString())
 
                     for (s in request.buildCommand()) Log.d(TAG, s)
                 }
@@ -828,6 +879,17 @@ object DownloadUtil {
                         )
                     } else Result.failure(th)
                 }
+            if (captureXOutput) {
+                return result.mapCatching { response ->
+                    val paths = completedXVideoPaths(response.out, File(pathBuilder.toString()))
+                    check(paths.isNotEmpty()) { "The completed X video could not be located." }
+                    if (privateMode) emptyList()
+                    else {
+                        MediaScannerConnection.scanFile(context, paths.toTypedArray(), null, null)
+                        insertInfoIntoDownloadHistory(videoInfo, paths)
+                    }
+                }
+            }
             return onFinishDownloading(
                 preferences = this,
                 videoInfo = videoInfo,
@@ -854,46 +916,55 @@ object DownloadUtil {
         }
 
         val baseName = media.fileBaseName(preferences.newTitle)
-        outputDirectory
-            .listFiles()
-            ?.filter { it.name.startsWith("$baseName.") }
-            ?.forEach { it.delete() }
-        val downloadedFile =
-            when (media.mediaKind) {
-                XMediaKind.IMAGE ->
-                    downloadXImage(
-                        mediaUrl = media.mediaUrl,
-                        baseName = baseName,
-                        outputDirectory = outputDirectory,
-                        taskId = taskId,
-                        progressCallback = progressCallback,
-                    )
-                XMediaKind.VIDEO,
-                XMediaKind.GIF ->
-                    downloadXVideo(
-                        media = media,
-                        baseName = baseName,
-                        outputDirectory = outputDirectory,
-                        taskId = taskId,
-                        preferences = preferences,
-                        progressCallback = progressCallback,
-                    )
-            }
+        val stagingParent = File(outputDirectory, ".harbor-x-staging")
+        val stagingDirectory = File(stagingParent, UUID.randomUUID().toString())
+        check(stagingDirectory.mkdirs()) { "Could not create a temporary X media directory." }
+        try {
+            val downloadedFile =
+                when (media.mediaKind) {
+                    XMediaKind.IMAGE ->
+                        downloadXImage(
+                            mediaUrl = media.mediaUrl,
+                            baseName = baseName,
+                            outputDirectory = stagingDirectory,
+                            taskId = taskId,
+                            progressCallback = progressCallback,
+                        )
+                    XMediaKind.VIDEO,
+                    XMediaKind.GIF ->
+                        downloadXVideo(
+                            media = media,
+                            baseName = baseName,
+                            outputDirectory = stagingDirectory,
+                            taskId = taskId,
+                            preferences = preferences,
+                            progressCallback = progressCallback,
+                        )
+                }
 
-        when {
-            preferences.sdcard -> {
-                val copiedPaths =
-                    moveFilesToSdcard(tempPath = outputDirectory, sdcardUri = preferences.sdcardUri)
-                        .getOrThrow()
-                if (preferences.privateMode) emptyList() else copiedPaths
+            when {
+                preferences.sdcard -> {
+                    val copiedPaths =
+                        moveFilesToSdcard(
+                                tempPath = stagingDirectory,
+                                sdcardUri = preferences.sdcardUri,
+                            )
+                            .getOrThrow()
+                    check(copiedPaths.isNotEmpty()) { "Could not save the X media to the SD card." }
+                    if (preferences.privateMode) emptyList() else copiedPaths
+                }
+                preferences.privateMode -> {
+                    moveCompletedXMedia(downloadedFile, outputDirectory, baseName)
+                    emptyList()
+                }
+                else -> {
+                    val savedFile = moveCompletedXMedia(downloadedFile, outputDirectory, baseName)
+                    scanCompletedXMedia(savedFile)
+                }
             }
-            preferences.privateMode -> emptyList()
-            else ->
-                FileUtil.scanFileToMediaLibraryPostDownload(
-                        title = baseName,
-                        downloadDir = outputDirectory.absolutePath,
-                    )
-                    .filter { it == downloadedFile.absolutePath }
+        } finally {
+            stagingDirectory.deleteRecursively()
+            if (stagingParent.listFiles().isNullOrEmpty()) stagingParent.delete()
         }
     }
 
@@ -902,6 +973,61 @@ object DownloadUtil {
             call.cancel()
             true
         } ?: false
+
+    internal fun completedXVideoPaths(output: String, directory: File): List<String> {
+        val root = directory.canonicalFile
+        return output.lineSequence()
+            .filter { it.startsWith(X_PATH_MARKER) }
+            .map { File(it.removePrefix(X_PATH_MARKER)) }
+            .filter { it.canonicalFile.startsWith(root) && it.isFile && it.length() > 0 }
+            .map { it.absolutePath }
+            .distinct()
+            .toList()
+    }
+
+    internal fun scanCompletedXMedia(savedFile: File): List<String> {
+        // A standalone X photo is the finished download, not a video thumbnail.
+        val path = savedFile.absolutePath
+        MediaScannerConnection.scanFile(context, arrayOf(path), null, null)
+        return listOf(path)
+    }
+
+    private fun moveCompletedXMedia(
+        downloadedFile: File,
+        outputDirectory: File,
+        baseName: String,
+    ): File =
+        synchronized(xMediaOutputLock) {
+            val existingNames = outputDirectory.listFiles()?.mapTo(mutableSetOf()) { it.name }.orEmpty()
+            val destinationName =
+                xMediaOutputFileName(
+                    baseName = baseName,
+                    extension = downloadedFile.extension,
+                    existingNames = existingNames,
+                )
+            val destination = File(outputDirectory, destinationName)
+            check(downloadedFile.renameTo(destination)) {
+                "Could not move the completed X media file into the download directory."
+            }
+            destination
+        }
+
+    internal fun xMediaOutputFileName(
+        baseName: String,
+        extension: String,
+        existingNames: Set<String>,
+    ): String {
+        require(extension.matches(Regex("[A-Za-z0-9]{1,12}"))) {
+            "The downloaded X media file extension is invalid."
+        }
+        var suffix = 1
+        while (true) {
+            val disambiguator = if (suffix == 1) "" else " ($suffix)"
+            val candidate = "$baseName$disambiguator.${extension.lowercase()}"
+            if (candidate !in existingNames) return candidate
+            suffix += 1
+        }
+    }
 
     private fun downloadXImage(
         mediaUrl: String,
@@ -923,8 +1049,10 @@ object DownloadUtil {
         try {
             call.execute().use { response ->
                 check(response.isSuccessful) { "X image download failed (HTTP ${response.code})." }
-                val body = response.body ?: error("X returned an empty image response.")
-                val extension = body.contentType()?.subtype?.let(::imageExtension) ?: "jpg"
+                val body = response.body
+                val type = body.contentType()
+                check(type?.type == "image") { "X returned a non-image response." }
+                val extension = imageExtension(type.subtype)
                 val outputFile = File(outputDirectory, "$baseName.$extension")
                 val totalBytes = body.contentLength()
                 body.byteStream().use { input ->
@@ -976,9 +1104,11 @@ object DownloadUtil {
             }
         YoutubeDL.getInstance().execute(request, taskId, progressCallback)
         return outputDirectory.listFiles()?.firstOrNull {
-            it.isFile &&
-                it.name.startsWith("$baseName.") &&
-                (media.mediaKind != XMediaKind.GIF || it.extension.equals("gif", true))
+            it.isFile && it.length() > 0 && it.nameWithoutExtension == baseName &&
+                when (media.mediaKind) {
+                    XMediaKind.GIF -> it.extension.equals("gif", true)
+                    else -> it.extension.lowercase() in setOf("mp4", "webm", "mkv", "mov")
+                }
         } ?: error("yt-dlp finished without creating the requested X media file.")
     }
 
@@ -991,7 +1121,16 @@ object DownloadUtil {
             .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
             .trim('.', ' ')
             .take(120)
+            .let { name -> name.takeWhileUtf8Fits(160) }
             .ifBlank { "x-$statusId" }
+    }
+
+    private fun String.takeWhileUtf8Fits(byteLimit: Int): String {
+        var end = length
+        while (substring(0, end).toByteArray().size > byteLimit) {
+            end = offsetByCodePoints(end, -1)
+        }
+        return substring(0, end).trimEnd { it.isHighSurrogate() }
     }
 
     private fun imageExtension(subtype: String): String =

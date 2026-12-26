@@ -26,7 +26,6 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,12 +67,19 @@ fun CustomRangeSlider(
     startInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     endInteractionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     thumbSize: DpSize = DpSize(4.dp, 24.dp),
+    onValueChangeFinished: () -> Unit = {},
 ) {
     RangeSlider(
         modifier = modifier,
         state = state,
-        startInteractionSource = startInteractionSource,
-        endInteractionSource = endInteractionSource,
+        enabled = enabled,
+        onValueChange = { range ->
+            state.startValue = range.start
+            state.endValue = range.endInclusive
+        },
+        onValueChangeFinished = onValueChangeFinished,
+        startThumbInteractionSource = startInteractionSource,
+        endThumbInteractionSource = endInteractionSource,
         startThumb = {
             Box(modifier = Modifier) {
                 SliderDefaults.Thumb(
@@ -89,7 +95,7 @@ fun CustomRangeSlider(
             Box(modifier = Modifier) {
                 SliderDefaults.Thumb(
                     modifier = Modifier.align(Alignment.Center),
-                    interactionSource = startInteractionSource,
+                    interactionSource = endInteractionSource,
                     colors = colors,
                     enabled = enabled,
                     thumbSize = thumbSize,
@@ -107,23 +113,20 @@ fun CustomRangeSlider(
 fun VideoSelectionSlider(
     modifier: Modifier = Modifier,
     state: RangeSliderState,
+    onValueChangeFinished: (ClosedFloatingPointRange<Float>) -> Unit,
     onDurationClick: () -> Unit,
     onDiscard: () -> Unit,
 ) {
-
-    val startText by
-        remember(state.activeRangeStart) {
-            mutableStateOf(state.activeRangeStart.roundToInt().toDurationText())
-        }
-    val endText by
-        remember(state.activeRangeEnd) {
-            mutableStateOf(state.activeRangeEnd.roundToInt().toDurationText())
-        }
+    val startSeconds = state.startValue.roundToInt()
+    val endSeconds = state.endValue.roundToInt()
+    val startText = remember(startSeconds) { startSeconds.toDurationText() }
+    val endText = remember(endSeconds) { endSeconds.toDurationText() }
     Column(modifier = modifier) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             CustomRangeSlider(
                 modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 state = state,
+                onValueChangeFinished = { onValueChangeFinished(state.startValue..state.endValue) },
             )
         }
 
@@ -335,23 +338,22 @@ fun VideoClipDialogPreview() {
 fun SliderPreview() {
     val time = 3700
     var valueRange by remember { mutableStateOf(0f..time.toFloat()) }
-    var shouldUpdate by remember { mutableStateOf(false) }
     val state = remember {
         RangeSliderState(
-            activeRangeStart = valueRange.start,
-            activeRangeEnd = valueRange.endInclusive,
-            valueRange = 0f..time.toFloat(),
-            onValueChangeFinished = { shouldUpdate = true },
+            startValue = valueRange.start,
+            endValue = valueRange.endInclusive,
+            trackRange = 0f..time.toFloat(),
         )
-    }
-    DisposableEffect(shouldUpdate) {
-        valueRange = state.activeRangeStart..state.activeRangeEnd
-        onDispose { shouldUpdate = false }
     }
     Surface() {
         Column {
             Text(text = "${valueRange.toIntRange()}")
-            VideoSelectionSlider(state = state, onDiscard = {}, onDurationClick = {})
+            VideoSelectionSlider(
+                state = state,
+                onValueChangeFinished = { valueRange = it },
+                onDiscard = {},
+                onDurationClick = {},
+            )
         }
     }
 }

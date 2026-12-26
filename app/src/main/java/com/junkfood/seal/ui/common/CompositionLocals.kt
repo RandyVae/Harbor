@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.lightColorScheme
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +24,7 @@ import com.kyant.monet.TonalPalettes.Companion.toTonalPalettes
 
 val LocalDarkTheme = compositionLocalOf { DarkThemePreference() }
 val LocalSeedColor = compositionLocalOf { DEFAULT_SEED_COLOR }
+val LocalWindowHeightState = staticCompositionLocalOf { WindowHeightSizeClass.Medium }
 val LocalWindowWidthState = staticCompositionLocalOf { WindowWidthSizeClass.Compact }
 val LocalDynamicColorSwitch = compositionLocalOf { false }
 val LocalPaletteStyleIndex = compositionLocalOf { 0 }
@@ -34,7 +36,11 @@ val LocalFixedColorRoles = staticCompositionLocalOf {
 }
 
 @Composable
-fun SettingsProvider(windowWidthSizeClass: WindowWidthSizeClass, content: @Composable () -> Unit) {
+fun SettingsProvider(
+    windowWidthSizeClass: WindowWidthSizeClass,
+    windowHeightSizeClass: WindowHeightSizeClass = WindowHeightSizeClass.Medium,
+    content: @Composable () -> Unit,
+) {
     PreferenceUtil.AppSettingsStateFlow.collectAsState().value.run {
         val tonalPalettes =
             if (isDynamicColorEnabled && Build.VERSION.SDK_INT >= 31)
@@ -51,6 +57,7 @@ fun SettingsProvider(windowWidthSizeClass: WindowWidthSizeClass, content: @Compo
             LocalPaletteStyleIndex provides paletteStyleIndex,
             LocalTonalPalettes provides tonalPalettes,
             LocalWindowWidthState provides windowWidthSizeClass,
+            LocalWindowHeightState provides windowHeightSizeClass,
             LocalDynamicColorSwitch provides isDynamicColorEnabled,
             content = content,
         )

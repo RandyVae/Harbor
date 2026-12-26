@@ -30,12 +30,15 @@ import kotlin.collections.component2
 import kotlin.collections.set
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 
@@ -159,6 +162,9 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     }
 
     override fun enqueue(task: Task) {
+        // Sharing the same post again must not reset an in-flight request to Idle.
+        val existing = taskStateMap[task]?.downloadState
+        if (existing is DownloadState.Cancelable || existing == ReadyWithInfo) return
         val media = task.type as? TypeInfo.XMedia
         val viewState =
             media?.let { Task.ViewState.fromXMedia(task, it) }
@@ -260,19 +266,23 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         val task = this
         val taskInfo = task.type
         val playlistIndex = if (taskInfo is TypeInfo.Playlist) taskInfo.index else null
-        scope
-            .launch(Dispatchers.Default) {
-                DownloadUtil.fetchVideoInfoFromUrl(
+        val job =
+            scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                val metadata =
+                    DownloadUtil.fetchVideoInfoFromUrl(
                         url = url,
                         playlistIndex = playlistIndex,
                         preferences = preferences,
                         taskKey = id,
                     )
-                    .onSuccess {
-                        info = it
-                        downloadState = ReadyWithInfo
-                        viewState = Task.ViewState.fromVideoInfo(it)
-                    }
+                ensureActive()
+                val result = task.readyVideoState(metadata)
+                ensureActive()
+                // A canceled resolver may finish after a retry or removal.
+                val owner = taskStateMap[task]?.downloadState as? FetchingInfo
+                if (owner?.job !== coroutineContext.job) return@launch
+                result
+                    .onSuccess { task.state = it }
                     .onFailure { throwable ->
                         if (
                             throwable is YoutubeDL.CanceledException ||
@@ -290,12 +300,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         )
                     }
             }
-            .also { job -> downloadState = FetchingInfo(job = job, taskId = id) }
+        downloadState = FetchingInfo(job = job, taskId = id)
+        job.start()
     }
 
     private fun Task.download() {
         check(downloadState == ReadyWithInfo)
-        val xMedia = type as? TypeInfo.XMedia
+        val xMedia = type as? TypeInfo.XMedia ?: state.fallbackVideo
         check(xMedia != null || info != null)
         if (type is TypeInfo.CustomCommand) {
             execute()
@@ -388,7 +399,9 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
             is DownloadState.Cancelable -> {
                 val res =
                     YoutubeDL.destroyProcessById(preState.taskId) ||
-                        DownloadUtil.cancelXMedia(preState.taskId)
+                        DownloadUtil.cancelXMedia(preState.taskId) ||
+                        // The public metadata resolver runs without a yt-dlp process.
+                        (preState is FetchingInfo && allowsPublicVideoFallback())
                 if (res) {
                     preState.job.cancel()
                     val progress = if (preState is Running) preState.progress else null
@@ -415,6 +428,11 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun Task.restartImpl() {
         when (val preState = downloadState) {
             is DownloadState.Restartable -> {
+                // The media URL might have expired. Retry the post, not a stale CDN URL.
+                if (state.fallbackVideo != null) {
+                    state = state.copy(downloadState = Idle, fallbackVideo = null)
+                    return
+                }
                 downloadState =
                     when (preState.action) {
                         Download -> ReadyWithInfo

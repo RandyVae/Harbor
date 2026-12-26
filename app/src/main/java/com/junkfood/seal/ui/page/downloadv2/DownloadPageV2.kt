@@ -2,14 +2,17 @@ package com.junkfood.seal.ui.page.downloadv2
 
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,12 +35,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
@@ -51,6 +53,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.windowsizeclass.WindowHeightSizeClass
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -74,13 +79,13 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -103,6 +108,7 @@ import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
+import com.junkfood.seal.ui.common.LocalWindowHeightState
 import com.junkfood.seal.ui.common.LocalWindowWidthState
 import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.SelectionGroupDefaults
@@ -148,9 +154,7 @@ enum class Filter {
             Finished -> stringResource(R.string.status_completed)
         }
 
-    fun predict(entry: Pair<Task, Task.State>): Boolean {
-        if (this == All) return true
-        val state = entry.second.downloadState
+    internal fun matches(state: Task.DownloadState): Boolean {
         return when (this) {
             Downloading -> {
                 when (state) {
@@ -172,6 +176,41 @@ enum class Filter {
             }
         }
     }
+}
+
+internal data class QueueMediaCounts(
+    val video: Int,
+    val audio: Int,
+    val image: Int,
+)
+
+internal fun visibleQueueTasks(
+    entries: Map<Task, Task.State>,
+    filter: Filter,
+): List<Task> =
+    entries.entries
+        .asSequence()
+        .filter { (_, state) -> filter.matches(state.downloadState) }
+        .sortedBy { (_, state) -> state.downloadState }
+        .map { (task, _) -> task }
+        .toList()
+
+internal fun queueMediaCounts(
+    tasks: List<Task>,
+    states: Map<Task, Task.State>,
+): QueueMediaCounts {
+    var videos = 0
+    var images = 0
+    tasks.forEach { task ->
+        val viewState = states[task]?.viewState ?: return@forEach
+        when {
+            viewState.mediaKind == XMediaKind.IMAGE -> images++
+            viewState.mediaKind == XMediaKind.VIDEO ||
+                viewState.mediaKind == XMediaKind.GIF ||
+                !viewState.videoFormats.isNullOrEmpty() -> videos++
+        }
+    }
+    return QueueMediaCounts(video = videos, audio = tasks.size - videos - images, image = images)
 }
 
 sealed interface UiAction {
@@ -204,7 +243,7 @@ fun DownloadPageV2(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
 
@@ -244,7 +283,7 @@ fun DownloadPageV2(
                 uriHandler.openUri(action.url)
             }
             is UiAction.ShareFile -> {
-                val shareTitle = context.getString(R.string.share)
+                val shareTitle = resources.getString(R.string.share)
                 FileUtil.createIntentForSharingFile(action.filePath)?.let {
                     context.startActivity(Intent.createChooser(it, shareTitle))
                 }
@@ -265,9 +304,13 @@ fun DownloadPageV2(
 
     LaunchedEffect(sheetValue) {
         if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
-            showDialog = true
-        } else {
-            launch { sheetState.hide() }.invokeOnCompletion { showDialog = false }
+            // A new share can arrive while the previous dialog is still sliding out.
+            if (showDialog) sheetState.show() else showDialog = true
+        } else if (showDialog) {
+            sheetState.hide()
+            if (!sheetState.isVisible && dialogViewModel.sheetValueFlow.value == sheetValue) {
+                showDialog = false
+            }
         }
     }
 
@@ -314,6 +357,9 @@ private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
 
 private const val HeaderSpacingDp = 28
 
+// Reopening even the same task needs its own sheet and dismissal coroutine.
+private class ActionSheetRequest(val task: Task)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadPageImplV2(
@@ -323,31 +369,29 @@ fun DownloadPageImplV2(
     onMenuOpen: (() -> Unit) = {},
     onActionPost: (Task, UiAction) -> Unit,
 ) {
-    var activeFilter by remember { mutableStateOf(Filter.All) }
-    val filteredMap by
-        remember(activeFilter) {
-            derivedStateOf { taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) } }
+    var activeFilter by rememberSaveable { mutableStateOf(Filter.All) }
+    // Queue structure and counts stay stable as the active rows report progress.
+    val visibleTasks by
+        remember(taskDownloadStateMap, activeFilter) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                visibleQueueTasks(taskDownloadStateMap, activeFilter)
+            }
+        }
+    val mediaCounts by
+        remember(taskDownloadStateMap, visibleTasks) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                queueMediaCounts(visibleTasks, taskDownloadStateMap)
+            }
         }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val compactHeight = LocalWindowHeightState.current == WindowHeightSizeClass.Compact
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    var selectedTask by remember { mutableStateOf<Task?>(null) }
+    var selectedSheet by remember { mutableStateOf<ActionSheetRequest?>(null) }
     val view = LocalView.current
 
     fun showActionSheet(task: Task) {
         view.slightHapticFeedback()
-        scope.launch {
-            selectedTask = task
-            delay(50)
-            sheetState.show()
-        }
-    }
-
-    LaunchedEffect(selectedTask, taskDownloadStateMap.size) {
-        if (!taskDownloadStateMap.contains(selectedTask)) {
-            selectedTask == null
-        }
+        selectedSheet = ActionSheetRequest(task)
     }
 
     Scaffold(
@@ -362,7 +406,7 @@ fun DownloadPageImplV2(
                 if (windowWidthSizeClass != WindowWidthSizeClass.Compact) 0f
                 else HeaderSpacingDp.dp.toPx()
             }
-        var headerOffset by remember { mutableFloatStateOf(spacerHeight) }
+        var headerOffset by remember(spacerHeight) { mutableFloatStateOf(spacerHeight) }
         var isGridView by rememberSaveable { mutableStateOf(true) }
 
         Column(
@@ -386,11 +430,7 @@ fun DownloadPageImplV2(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Spacer(Modifier.height(with(LocalDensity.current) { headerOffset.toDp() }))
                     Header(onMenuOpen = onMenuOpen, modifier = Modifier.padding(horizontal = 16.dp))
-                    SelectionGroupRow(
-                        modifier =
-                            Modifier.horizontalScroll(rememberScrollState())
-                                .padding(horizontal = 20.dp)
-                    ) {
+                    SelectionGroupRow(modifier = Modifier.padding(horizontal = 20.dp)) {
                         Filter.entries.forEach { filter ->
                             SelectionGroupItem(
                                 colors =
@@ -403,7 +443,9 @@ fun DownloadPageImplV2(
                                 selected = activeFilter == filter,
                                 onClick = {
                                     if (activeFilter == filter) {
-                                        scope.launch { lazyListState.animateScrollToItem(0) }
+                                        if (visibleTasks.isNotEmpty()) {
+                                            scope.launch { lazyListState.animateScrollToItem(0) }
+                                        }
                                         scope.launch {
                                             val initialValue = headerOffset
                                             AnimationState(initialValue = initialValue).animateTo(
@@ -427,60 +469,89 @@ fun DownloadPageImplV2(
                     }
                 }
 
-                LazyVerticalGrid(
-                    modifier = Modifier,
-                    state = lazyListState,
-                    columns = GridCells.Adaptive(240.dp),
-                    contentPadding =
-                        windowInsetsPadding +
-                            PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    if (filteredMap.isNotEmpty()) {
-                        item(span = { GridItemSpan(maxLineSpan) }) {
-                            val imageCount =
-                                filteredMap.count {
-                                    it.value.viewState.mediaKind == XMediaKind.IMAGE
-                                }
-                            val videoCount =
-                                filteredMap.count {
-                                    it.value.viewState.mediaKind == XMediaKind.VIDEO ||
-                                        it.value.viewState.mediaKind == XMediaKind.GIF ||
-                                        !it.value.viewState.videoFormats.isNullOrEmpty()
-                                }
-                            SubHeader(
-                                modifier = Modifier,
-                                videoCount = videoCount,
-                                audioCount = filteredMap.size - videoCount - imageCount,
-                                imageCount = imageCount,
-                                isGridView = isGridView,
-                                onToggleView = { isGridView = !isGridView },
-                                onShowMenu = { context.makeToast("Not implemented yet!") },
-                            )
-                        }
+                AnimatedContent(
+                    targetState = visibleTasks.isNotEmpty(),
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "download queue content",
+                ) { hasTasks ->
+                    if (!hasTasks) {
+                        // Keep the empty state below the filters and clear of the floating button.
+                        val buttonSpace =
+                            if (compactHeight) PaddingValues(end = 88.dp)
+                            else PaddingValues(bottom = 100.dp)
+                        DownloadQueuePlaceholder(
+                            modifier =
+                                Modifier.fillMaxSize().padding(windowInsetsPadding + buttonSpace)
+                        )
+                        return@AnimatedContent
                     }
 
-                    if (isGridView) {
-                        items(
-                            items =
-                                filteredMap.toList().sortedBy { (_, state) -> state.downloadState },
-                            key = { (task, _) -> task.id },
-                        ) { (task, state) ->
-                            with(state.viewState) {
-                                VideoCardV2(
-                                    modifier = Modifier.padding(bottom = 20.dp).padding(),
-                                    viewState = this,
-                                    actionButton = {
-                                        ActionButton(
-                                            modifier = Modifier,
-                                            downloadState = state.downloadState,
-                                        ) {
-                                            onActionPost(task, it)
-                                        }
-                                    },
+                    LazyVerticalGrid(
+                        modifier = Modifier.fillMaxSize(),
+                        state = lazyListState,
+                        columns = GridCells.Adaptive(240.dp),
+                        contentPadding =
+                            windowInsetsPadding +
+                                PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
+                        item(span = { GridItemSpan(maxLineSpan) }) {
+                            SubHeader(
+                                modifier = Modifier,
+                                videoCount = mediaCounts.video,
+                                audioCount = mediaCounts.audio,
+                                imageCount = mediaCounts.image,
+                                isGridView = isGridView,
+                                onToggleView = { isGridView = !isGridView },
+                            )
+                        }
+
+                        if (isGridView) {
+                            items(
+                                items = visibleTasks,
+                                key = { task -> task.id },
+                                contentType = { "grid" },
+                            ) { task ->
+                                val state = rememberQueueState(task, taskDownloadStateMap) ?: return@items
+                                with(state.viewState) {
+                                    VideoCardV2(
+                                        modifier = Modifier.animateItem().padding(bottom = 20.dp),
+                                        viewState = this,
+                                        actionButton = {
+                                            ActionButton(
+                                                modifier = Modifier,
+                                                downloadState = state.downloadState,
+                                            ) {
+                                                onActionPost(task, it)
+                                            }
+                                        },
+                                        stateIndicator = {
+                                            CardStateIndicator(
+                                                modifier = Modifier,
+                                                downloadState = state.downloadState,
+                                            )
+                                        },
+                                        onButtonClick = { showActionSheet(task) },
+                                    )
+                                }
+                            }
+                        } else {
+                            items(
+                                items = visibleTasks,
+                                key = { task -> task.id },
+                                span = { GridItemSpan(maxLineSpan) },
+                                contentType = { "list" },
+                            ) { task ->
+                                val state = rememberQueueState(task, taskDownloadStateMap) ?: return@items
+                                VideoListItem(
+                                    modifier = Modifier.animateItem().padding(bottom = 16.dp),
+                                    viewState = state.viewState,
                                     stateIndicator = {
-                                        CardStateIndicator(
-                                            modifier = Modifier,
+                                        ListItemStateText(
+                                            modifier = Modifier.padding(top = 3.dp),
                                             downloadState = state.downloadState,
                                         )
                                     },
@@ -488,60 +559,52 @@ fun DownloadPageImplV2(
                                 )
                             }
                         }
-                    } else {
-                        items(
-                            items =
-                                filteredMap.toList().sortedBy { (_, state) -> state.downloadState },
-                            key = { (task, _) -> task.id },
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) { (task, state) ->
-                            VideoListItem(
-                                modifier = Modifier.padding(bottom = 16.dp),
-                                viewState = state.viewState,
-                                stateIndicator = {
-                                    ListItemStateText(
-                                        modifier = Modifier.padding(top = 3.dp),
-                                        downloadState = state.downloadState,
-                                    )
-                                },
-                                onButtonClick = { showActionSheet(task) },
-                            )
-                        }
                     }
                 }
             }
         }
-        if (filteredMap.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                DownloadQueuePlaceholder(
-                    modifier =
-                        Modifier.fillMaxHeight(0.4f).widthIn(max = 360.dp).align(Alignment.Center)
+    }
+    val request = selectedSheet ?: return
+    key(request) {
+        val task = request.task
+        val state = rememberQueueState(task, taskDownloadStateMap)
+        if (state == null) {
+            LaunchedEffect(Unit) { if (selectedSheet === request) selectedSheet = null }
+        } else {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+            val sheetScope = rememberCoroutineScope()
+            val dismiss: () -> Unit = {
+                sheetScope.launch {
+                    sheetState.hide()
+                    if (!sheetState.isVisible && selectedSheet === request) selectedSheet = null
+                }
+            }
+            SealModalBottomSheet(
+                sheetState = sheetState,
+                contentPadding = PaddingValues(),
+                onDismissRequest = dismiss,
+            ) {
+                SheetContent(
+                    task = task,
+                    downloadState = state.downloadState,
+                    viewState = state.viewState,
+                    onDismissRequest = dismiss,
+                    onActionPost = onActionPost,
                 )
             }
         }
     }
-    if (selectedTask != null) {
-        val task = selectedTask!!
-        val (downloadState, _, viewState) = taskDownloadStateMap[task] ?: return
-        SealModalBottomSheet(
-            sheetState = sheetState,
-            contentPadding = PaddingValues(),
-            onDismissRequest = {
-                scope.launch { sheetState.hide() }.invokeOnCompletion { selectedTask = null }
-            },
-        ) {
-            SheetContent(
-                task = task,
-                downloadState = downloadState,
-                viewState = viewState,
-                onDismissRequest = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { selectedTask = null }
-                },
-                onActionPost = onActionPost,
-            )
-        }
-    }
 }
+
+@Composable
+private fun rememberQueueState(
+    task: Task,
+    states: SnapshotStateMap<Task, Task.State>,
+): Task.State? =
+    remember(task, states) {
+            derivedStateOf(structuralEqualityPolicy()) { states[task] }
+        }
+        .value
 
 @Composable
 fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
@@ -559,7 +622,7 @@ fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
 @Composable
 private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit) {
 
-    Row(modifier = modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onMenuOpen, modifier = Modifier) {
             Icon(
                 imageVector = Icons.Outlined.Menu,
@@ -581,7 +644,7 @@ private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit)
 
 @Composable
 private fun HeaderExpanded(modifier: Modifier = Modifier) {
-    Row(modifier = modifier.height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier = modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
         Spacer(modifier = Modifier.width(4.dp))
         Text(
             stringResource(R.string.download_queue),
@@ -593,7 +656,9 @@ private fun HeaderExpanded(modifier: Modifier = Modifier) {
 
 @Composable
 fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
-    val expanded = LocalWindowWidthState.current != WindowWidthSizeClass.Compact
+    val expanded =
+        LocalWindowWidthState.current != WindowWidthSizeClass.Compact &&
+            LocalWindowHeightState.current != WindowHeightSizeClass.Compact
     Column(modifier = modifier.padding(6.dp), horizontalAlignment = Alignment.End) {
         FloatingActionButton(
             onClick = downloadCallback,
@@ -622,16 +687,20 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
 @Composable
 @Preview
 private fun DownloadQueuePlaceholder(modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier.padding(8.dp),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        tonalElevation = 1.dp,
-    ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(12.dp)) {
-            val showImage = maxHeight >= 220.dp
+    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+        val short = maxHeight < 320.dp
+        val showImage = maxHeight >= 240.dp + 100.dp * LocalDensity.current.fontScale
+        Surface(
+            modifier = Modifier.widthIn(max = if (short) 600.dp else 360.dp).padding(8.dp),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            tonalElevation = 1.dp,
+        ) {
             Column(
-                modifier = Modifier.fillMaxSize(),
+                modifier =
+                    Modifier.fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(if (short) 12.dp else 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
@@ -677,7 +746,6 @@ fun SubHeader(
     imageCount: Int = 0,
     isGridView: Boolean = true,
     onToggleView: () -> Unit,
-    onShowMenu: () -> Unit,
 ) {
     val text = buildString {
         if (videoCount > 0) {
@@ -699,40 +767,20 @@ fun SubHeader(
         modifier = modifier.padding(top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier.padding(start = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(text = text, style = MaterialTheme.typography.labelLarge)
-            Spacer(Modifier.width(4.dp))
-        }
-
-        Spacer(modifier = Modifier.weight(1f))
-
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelLarge,
+            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+        )
         FilledIconButton(
             onClick = onToggleView,
-            modifier = Modifier.clearAndSetSemantics {}.size(32.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
         ) {
             Icon(
                 imageVector =
                     if (isGridView) Icons.AutoMirrored.Outlined.List else Icons.Outlined.GridView,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-
-        Spacer(Modifier.width(4.dp))
-
-        FilledIconButton(
-            onClick = onShowMenu,
-            modifier = Modifier.clearAndSetSemantics {}.size(32.dp),
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MoreVert,
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                contentDescription =
+                    stringResource(if (isGridView) R.string.show_as_list else R.string.show_as_grid),
             )
         }
     }
