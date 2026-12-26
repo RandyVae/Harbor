@@ -77,6 +77,8 @@ object DownloadUtil {
 
     private const val ID = "[%(id)s]"
 
+    private const val X_VIDEO_FORMAT_SELECTOR = "bv*+ba/b"
+
     private const val CLIP_TIMESTAMP = "%(section_start)d-%(section_end)d"
 
     const val OUTPUT_TEMPLATE_DEFAULT = BASENAME + EXTENSION
@@ -446,7 +448,8 @@ object DownloadUtil {
         this.addOption("--downloader", "libaria2c.so")
 
     private fun YoutubeDLRequest.addOptionsForVideoDownloads(
-        downloadPreferences: DownloadPreferences
+        downloadPreferences: DownloadPreferences,
+        isXStatusUrl: Boolean,
     ): YoutubeDLRequest =
         this.apply {
             downloadPreferences.run {
@@ -458,6 +461,9 @@ object DownloadUtil {
                         addOption("--audio-multistreams")
                     }
                 } else {
+                    xVideoFormatSelector(isXStatusUrl, formatIdString)?.let { selector ->
+                        addOption("-f", selector)
+                    }
                     applyFormatSorter(this, toFormatSorter())
                 }
                 if (downloadSubtitle) {
@@ -489,6 +495,10 @@ object DownloadUtil {
                 if (mergeToMkv) {
                     addOption("--remux-video", "mkv")
                     addOption("--merge-output-format", "mkv")
+                } else {
+                    xVideoMergeOutputFormat(isXStatusUrl, mergeToMkv)?.let { outputFormat ->
+                        addOption("--merge-output-format", outputFormat)
+                    }
                 }
                 if (embedThumbnail) {
                     addOption("--embed-thumbnail")
@@ -496,6 +506,16 @@ object DownloadUtil {
                 if (videoClips.isEmpty()) addOption("--embed-chapters")
             }
         }
+
+    // X often exposes audio and video as separate HLS formats, so its default must request both.
+    internal fun xVideoFormatSelector(isXStatusUrl: Boolean, selectedFormat: String): String? =
+        if (isXStatusUrl) selectedFormat.ifBlank { X_VIDEO_FORMAT_SELECTOR } else null
+
+    internal fun xVideoMergeOutputFormat(isXStatusUrl: Boolean, mergeToMkv: Boolean): String? =
+        if (!isXStatusUrl) null else if (mergeToMkv) "mkv" else "mp4"
+
+    internal fun xVideoConcurrentFragments(isXStatusUrl: Boolean, configuredFragments: Int): Int =
+        if (isXStatusUrl) 1 else configuredFragments
 
     @CheckResult
     private fun DownloadPreferences.toAudioFormatSorter(): String =
@@ -690,6 +710,7 @@ object DownloadUtil {
                             Throwable(context.getString(R.string.fetch_info_error_msg))
                         )
                 }
+            val isXStatusUrl = XMediaResolver.isXStatusUrl(url)
             val request = YoutubeDLRequest(url)
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
@@ -745,7 +766,10 @@ object DownloadUtil {
                     if (aria2c) {
                         enableAria2c()
                     } else if (concurrentFragments > 1) {
-                        addOption("--concurrent-fragments", concurrentFragments)
+                        addOption(
+                            "--concurrent-fragments",
+                            xVideoConcurrentFragments(isXStatusUrl, concurrentFragments),
+                        )
                     }
 
                     if (extractAudio || (videoInfo.vcodec == "none")) {
@@ -759,7 +783,10 @@ object DownloadUtil {
                     } else {
                         if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
                         else pathBuilder.append(videoDownloadDir)
-                        addOptionsForVideoDownloads(downloadPreferences)
+                        addOptionsForVideoDownloads(
+                            downloadPreferences,
+                            isXStatusUrl = isXStatusUrl,
+                        )
                     }
                     if (sponsorBlock) {
                         addOption("--sponsorblock-remove", sponsorBlockCategory)

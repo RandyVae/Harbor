@@ -4,16 +4,16 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -39,11 +39,16 @@ import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.theme.SealTheme
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 fun SelectionGroupRow(
     modifier: Modifier = Modifier,
     content: @Composable SelectionGroupScope.() -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = modifier.selectableGroup()) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier.selectableGroup(),
+    ) {
         val scope = remember { SelectionGroupScope(this) }
         content.invoke(scope)
     }
@@ -192,7 +197,7 @@ private fun Preview() {
         Surface {
             var selected by remember { mutableIntStateOf(0) }
             val itemSet = setOf("All", "Downloaded", "Canceled", "Finished")
-            SelectionGroupRow(modifier = Modifier.horizontalScroll(rememberScrollState())) {
+            SelectionGroupRow {
                 itemSet.forEachIndexed { index, s ->
                     SelectionGroupItem(
                         selected = selected == index,

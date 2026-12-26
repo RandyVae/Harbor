@@ -39,7 +39,11 @@ import org.koin.androidx.viewmodel.ext.android.getViewModel
 private const val TAG = "QuickDownloadActivity"
 
 class QuickDownloadActivity : ComponentActivity() {
-    private var sharedUrlCached: String = ""
+    internal var currentSharedUrl: String = ""
+        private set
+
+    internal lateinit var shareViewModel: DownloadDialogViewModel
+        private set
 
     private fun Intent.getSharedURL(): String? {
         val intent = this
@@ -65,10 +69,11 @@ class QuickDownloadActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class, ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        intent.getSharedURL()?.let { sharedUrlCached = it }
+        intent.getSharedURL()?.let { currentSharedUrl = it }
 
-        if (sharedUrlCached.isEmpty()) {
+        if (currentSharedUrl.isEmpty()) {
             finish()
+            return
         }
 
         App.startService()
@@ -92,10 +97,11 @@ class QuickDownloadActivity : ComponentActivity() {
             runBlocking { setLanguage(PreferenceUtil.getLocaleFromPreference()) }
         }
 
-        val viewModel: DownloadDialogViewModel = getViewModel()
-        viewModel.postAction(Action.ShowSheet(listOf(sharedUrlCached)))
+        shareViewModel = getViewModel()
+        shareViewModel.postAction(Action.ShowSheet(listOf(currentSharedUrl)))
 
         setContent {
+            val viewModel = shareViewModel
             SettingsProvider(calculateWindowSizeClass(this).widthSizeClass) {
                 SealTheme(
                     darkTheme = LocalDarkTheme.current.isDarkTheme(),
@@ -165,5 +171,22 @@ class QuickDownloadActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingShare(intent)
+    }
+
+    internal fun handleIncomingShare(intent: Intent) {
+        setIntent(intent)
+
+        val url = intent.getSharedURL() ?: return
+        currentSharedUrl = url
+        if (!::shareViewModel.isInitialized) {
+            shareViewModel = getViewModel()
+        }
+        shareViewModel.postAction(Action.Cancel)
+        shareViewModel.postAction(Action.ShowSheet(listOf(url)))
     }
 }

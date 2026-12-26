@@ -37,7 +37,10 @@ class MainActivity : AppCompatActivity() {
         setContent {
             KoinContext {
                 val windowSizeClass = calculateWindowSizeClass(this)
-                SettingsProvider(windowWidthSizeClass = windowSizeClass.widthSizeClass) {
+                SettingsProvider(
+                    windowWidthSizeClass = windowSizeClass.widthSizeClass,
+                    windowHeightSizeClass = windowSizeClass.heightSizeClass,
+                ) {
                     SealTheme(
                         darkTheme = LocalDarkTheme.current.isDarkTheme(),
                         isHighContrastModeEnabled = LocalDarkTheme.current.isHighContrastModeEnabled,

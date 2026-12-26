@@ -14,7 +14,7 @@ X media access depends on the availability of X's public syndication endpoint. P
 
 ## Build
 
-Requirements include JDK 21 and Android SDK Platform 35 or later.
+Requirements include JDK 21 and Android SDK Platform 37. The app compiles against Android 17 (API 37) and targets API 37.
 
 ```sh
 ./gradlew :app:testGenericDebugUnitTest
@@ -25,9 +25,9 @@ The APK is written under `app/build/outputs/apk/generic/debug/`.
 
 ## Install the preview build
 
-[Download Harbor 2.0.0-alpha.10 for ARM64](https://github.com/RandyVae/Harbor/raw/refs/heads/main/downloads/Harbor-2.0.0-alpha.10-arm64-debug.apk?download=1).
+[Download Harbor 2.0.0-alpha.13 for ARM64](https://github.com/RandyVae/Harbor/raw/refs/heads/feature/harbor-x-media/downloads/Harbor-2.0.0-alpha.13-arm64-debug.apk?download=1).
 
-This is a debug-signed preview APK for ARM64 Android devices. Its application ID is `com.harbor.downloader.debug`, so it installs separately from a future release-signed Harbor build.
+This is an API 37-targeted, debug-signed preview APK for ARM64 Android devices. Its application ID is `com.harbor.downloader.debug`, so it installs separately from a future release-signed Harbor build.
 
 ## License and attribution
 

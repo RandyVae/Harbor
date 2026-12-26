@@ -433,6 +433,8 @@
     <string name="status_downloaded">Downloaded</string>
     <string name="all">All</string>
     <string name="select_multiple_link">Select from %1$d links</string>
+    <string name="show_as_list">Switch to list view</string>
+    <string name="show_as_grid">Switch to grid view</string>
     <string name="show_navigation_drawer">Show navigation drawer</string>
     <string name="resume">Resume</string>
     <string name="delete">Delete</string>

@@ -5,6 +5,37 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.0-alpha.13] - 2026-12-26
+
+### Fixed
+
+- Select the X video's separate audio HLS stream and merge it into MP4 when a manual format is not selected.
+- Keep X video audio when merging manually selected X formats, while preserving the user's MKV output preference.
+- Download X HLS fragments serially after Android reported missing fragments with the shared high-concurrency setting.
+- Restore the foreground download service required to keep shared-link downloads running after the quick sheet closes.
+
+### Tests
+
+- Cover X format selection and merged output container decisions.
+- Verify the Android 17 download foreground service declaration alongside X share routing.
+
+## [Harbor 2.0.0-alpha.12] - 2026-12-26
+
+### Changed
+
+- Target Android 17 (API 37), wrap download filters at large font scales, resize the empty queue on short windows, and respect accessibility for grid/list actions.
+- Add regression checks for app-bar fling physics, including cancelled bottom-sheet previews.
+
+### Fixed
+
+- Route incoming X text shares exclusively to the quick-download window so a first-time share launches the post sheet instead of Harbor's home screen.
+- Refresh the URL and resolve sheet for repeated X shares instead of leaving the previously shared post in the single-instance window.
+- Cancel the previous in-flight X resolution when a new shared post replaces it.
+
+### Tests
+
+- Add Android 17 instrumentation coverage for installed SEND routing, cold shares, and replacing an existing share with another X post.
+
 ## [Harbor 2.0.0-alpha.10] - 2026-12-26
 
 ### Fixed
