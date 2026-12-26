@@ -5,30 +5,25 @@ Harbor is an Android media downloader derived from [Seal](https://github.com/Jun
 ## Features
 
 - Download media from sites supported by yt-dlp.
-- Select video, image, or GIF media from a public X/Twitter post.
-- Convert X animated GIF posts to `.gif` with the bundled FFmpeg runtime.
-- Use FxTwitter/VxTwitter public metadata APIs for X images or GIFs when X syndication cannot resolve them. These requests send the public post ID without account cookies.
-- Use dynamic color, dark theme, and adaptive Compose layouts.
+- Choose video, photo, or GIF directly from a shared or pasted public X/Twitter post.
+- Save standalone X photos and animated GIFs to the download queue without treating them as thumbnails.
+- Download the selected X video with yt-dlp and its separate audio stream. If yt-dlp cannot resolve metadata for one unindexed public video post, Harbor can fall back to a validated direct MP4 from public post metadata.
+- Use dynamic color, dark theme, edge-to-edge windows, and adaptive Compose layouts.
 
-X media access depends on the availability of X's public syndication endpoint. Private posts and media that require account access are not supported by the X-specific image/GIF flow.
+X video fallback and X photo/GIF support depend on X's public syndication service or public FxTwitter/VxTwitter metadata services. Private posts, account-required posts, ambiguous multi-video fallbacks, and custom video configurations outside the guarded fallback are not covered.
 
 ## Build
 
-Requirements include JDK 21 and Android SDK Platform 37. The app compiles against Android 17 (API 37) and targets API 37.
+Requirements include JDK 21 and Android SDK Platform 37.2. The app compiles against Android 17 API 37.2 and targets API 37.
 
-```sh
-./gradlew :app:testGenericDebugUnitTest
-./gradlew :app:assembleGenericDebug
-```
+Run ./gradlew :app:testGenericDebugUnitTest, ./gradlew :app:assembleGenericDebug, or ./gradlew :app:lintGenericRelease :app:assembleGenericRelease.
 
-The APK is written under `app/build/outputs/apk/generic/debug/`.
+A release build requires a Harbor keystore configured through the ignored local keystore.properties file. Never check that file or the signing key into source control.
 
-## Install the preview build
+## Install
 
-[Download Harbor 2.0.0-alpha.14 for ARM64](https://github.com/RandyVae/Harbor/raw/refs/heads/feature/harbor-x-media/downloads/Harbor-2.0.0-alpha.14-arm64-debug.apk?download=1).
-
-This is an API 37-targeted, debug-signed preview APK for ARM64 Android devices. Its application ID is `com.harbor.downloader.debug`, so it installs separately from a future release-signed Harbor build.
+Download the signed ARM64 APK from the [Harbor 2.0.0 GitHub Release](https://github.com/RandyVae/Harbor/releases/tag/v2.0.0). It uses the com.harbor.downloader application ID. Older alpha preview APKs used a separate debug application ID.
 
 ## License and attribution
 
-Harbor retains the upstream project's GPL-3.0 license. Source code and notices from [JunkFood02/Seal](https://github.com/JunkFood02/Seal) remain attributed to their authors. Harbor uses a distinct application name and application ID.
+Harbor retains the upstream project's GPL-3.0 license. Source code and notices from JunkFood02/Seal remain attributed to their authors. Harbor uses a distinct application name and application ID.

@@ -73,6 +73,7 @@ data class Task(
         val downloadState: DownloadState,
         val videoInfo: VideoInfo?,
         val viewState: ViewState,
+        val fallbackVideo: TypeInfo.XMedia? = null,
     )
 
     @Serializable

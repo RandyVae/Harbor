@@ -10,6 +10,8 @@ import com.junkfood.seal.App
 import com.junkfood.seal.App.Companion.applicationScope
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.R
+import com.junkfood.seal.util.XMediaResolver.isXStatusUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import java.util.regex.Pattern
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -72,6 +74,15 @@ fun String.isNumberInRange(start: Int, end: Int): Boolean {
 private const val URL_REGEX_PATTERN =
     "(http|https)://[\\w\\-_]+(\\.[\\w\\-_]+)+([\\w\\-.,@?^=%&:/~+#]*[\\w\\-@?^=%&/~+#])?"
 
+private val X_STATUS_PATH_PATTERN =
+    Regex("^/((?:i/(?:web/)?status)|(?:[^/]+/status))/([0-9]+)(?:/(photo|video)/([0-9]+))?/?$")
+
+private val BARE_X_URL_PATTERN =
+    Regex(
+        "(?<![\\w@./:=?&])(?:(?:www|mobile|m)\\.)?(?:x|twitter)\\.com/[^\\s<>\\\"']+",
+        RegexOption.IGNORE_CASE,
+    )
+
 fun String.isNumberInRange(range: IntRange): Boolean = this.isNumberInRange(range.first, range.last)
 
 fun ClosedFloatingPointRange<Float>.toIntRange() =
@@ -89,12 +100,21 @@ fun matchUrlFromClipboard(string: String, isMatchingMultiLink: Boolean = false):
 }
 
 fun matchUrlFromSharedText(s: String): String {
-    findURLsFromString(s, true).joinToString(separator = "\n").run {
+    sharedUrlFromText(s).orEmpty().run {
         if (isEmpty()) ToastUtil.makeToast(R.string.share_fail_msg)
         //            else makeToast(R.string.share_success_msg)
         return this
     }
 }
+
+/** Returns the first shared link, preferring a recognized X post over unrelated caption links. */
+fun sharedUrlFromText(text: String): String? {
+    val urls = findURLsFromString(text)
+    return urls.firstOrNull(::isXStatusUrl) ?: urls.firstOrNull()
+}
+
+/** Finds and canonicalizes X status URLs while retaining a video or photo index when present. */
+fun xPostUrlFromText(text: String): String? = findURLsFromString(text).firstOrNull(::isXStatusUrl)
 
 fun Number?.toBitrateText(): String {
     val br = this?.toFloat() ?: return ""
@@ -117,19 +137,41 @@ fun matchUrlFromString(s: String, isMatchingMultiLink: Boolean = false): String 
     findURLsFromString(s, !isMatchingMultiLink).joinToString(separator = "\n")
 
 fun findURLsFromString(input: String, firstMatchOnly: Boolean = false): List<String> {
-    val result = mutableListOf<String>()
+    val result = mutableListOf<Pair<Int, String>>()
     val pattern = Pattern.compile(URL_REGEX_PATTERN)
 
     with(pattern.matcher(input)) {
-        if (!firstMatchOnly) {
-            while (find()) {
-                result += group()
-            }
-        } else {
-            if (find()) result += (group())
+        while (find()) {
+            result += start() to group()
         }
     }
-    return result
+    BARE_X_URL_PATTERN.findAll(input).forEach { match ->
+        val bareUrl = match.value.trimEnd('.', ',', '!', '?', ')', ']', '}', '，', '。', '！', '？', '）')
+        result += match.range.first to "https://$bareUrl"
+    }
+    val normalized = result.sortedBy { it.first }.map { normalizeXStatusUrl(it.second) }.distinct()
+    return if (firstMatchOnly) normalized.take(1) else normalized
+}
+
+private fun normalizeXStatusUrl(candidate: String): String {
+    val url = candidate.toHttpUrlOrNull() ?: return candidate
+    if (!isXStatusUrl(candidate)) return candidate
+    val pathMatch = X_STATUS_PATH_PATTERN.matchEntire(url.encodedPath) ?: return candidate
+    val prefix = pathMatch.groupValues[1]
+    val statusId = pathMatch.groupValues[2]
+    val mediaType = pathMatch.groupValues[3]
+    val mediaIndex = pathMatch.groupValues[4]
+    val normalizedPath =
+        "/$prefix/$statusId" + if (mediaType.isNotEmpty()) "/$mediaType/$mediaIndex" else ""
+    return url
+        .newBuilder()
+        .scheme("https")
+        .host("x.com")
+        .encodedPath(normalizedPath)
+        .query(null)
+        .fragment(null)
+        .build()
+        .toString()
 }
 
 fun connectWithDelimiter(vararg strings: String?, delimiter: String): String =

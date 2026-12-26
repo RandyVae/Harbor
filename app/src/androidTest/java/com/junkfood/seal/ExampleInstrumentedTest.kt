@@ -1,8 +1,10 @@
 package com.junkfood.seal
 
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.text.SpannableString
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,7 +19,7 @@ class ExampleInstrumentedTest {
     @Test
     fun useAppContext() {
         val appContext = InstrumentationRegistry.getInstrumentation().targetContext
-        assertEquals("com.harbor.downloader.debug", appContext.packageName)
+        assertEquals(BuildConfig.APPLICATION_ID, appContext.packageName)
     }
 
     @Test
@@ -58,6 +60,74 @@ class ExampleInstrumentedTest {
                     DownloadDialogViewModel.SheetState.Configure(listOf(postUrl)),
                     activity.shareViewModel.sheetStateFlow.value,
                 )
+            }
+        }
+    }
+
+    @Test
+    fun styledShareAndReplacementSurviveRecreation() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val postUrl = "https://x.com/i/status/1234567890123456789"
+        val nextUrl = "https://x.com/i/web/status/2234567890123456789/video/2"
+        val shared =
+            shareIntent(context, postUrl)
+                .putExtra(Intent.EXTRA_TEXT, SpannableString("Watch $postUrl?s=20"))
+
+        ActivityScenario.launch<QuickDownloadActivity>(shared).use { scenario ->
+            scenario.onActivity { activity ->
+                assertEquals(postUrl, activity.currentSharedUrl)
+                val next =
+                    shareIntent(context, nextUrl).apply {
+                        removeExtra(Intent.EXTRA_TEXT)
+                        clipData = ClipData.newPlainText("X", "$nextUrl?s=46&t=share")
+                    }
+                activity.handleIncomingShare(next)
+            }
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertEquals(nextUrl, activity.currentSharedUrl)
+                assertEquals(
+                    DownloadDialogViewModel.SheetState.Configure(listOf(nextUrl)),
+                    activity.shareViewModel.sheetStateFlow.value,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun recreationDoesNotRestartTheOriginalShare() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val postUrl = "https://x.com/i/status/1234567890123456789"
+        val editedUrls = listOf("$postUrl/video/2")
+        val viewIntent =
+            Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$postUrl?s=46"))
+                .setClass(context, QuickDownloadActivity::class.java)
+
+        ActivityScenario.launch<QuickDownloadActivity>(viewIntent).use { scenario ->
+            scenario.onActivity { activity ->
+                assertEquals(postUrl, activity.currentSharedUrl)
+                activity.shareViewModel.postAction(
+                    DownloadDialogViewModel.Action.ProceedWithURLs(editedUrls)
+                )
+            }
+            scenario.recreate()
+            scenario.onActivity { activity ->
+                assertEquals(
+                    DownloadDialogViewModel.SheetState.Configure(editedUrls),
+                    activity.shareViewModel.sheetStateFlow.value,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun invalidShareDoesNotReplaceTheActivePost() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val postUrl = "https://x.com/harbor_test/status/1234567890123456789"
+        ActivityScenario.launch<QuickDownloadActivity>(shareIntent(context, postUrl)).use {
+            it.onActivity { activity ->
+                activity.handleIncomingShare(shareIntent(context, "no link"))
+                assertEquals(postUrl, activity.currentSharedUrl)
             }
         }
     }

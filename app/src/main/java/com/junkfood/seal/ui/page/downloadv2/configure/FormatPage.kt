@@ -51,8 +51,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -109,7 +107,6 @@ import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.toHttpsUrl
 import kotlin.math.min
 import kotlin.math.roundToInt
-import kotlinx.coroutines.delay
 import org.koin.compose.koinInject
 
 private const val TAG = "FormatPage"
@@ -356,11 +353,6 @@ private fun FormatPageImpl(
     val otherSubtitleMap: Map<String, List<SubtitleFormat>> =
         videoInfo.subtitles + videoInfo.automaticCaptions - suggestedSubtitleMap.keys
 
-    LaunchedEffect(isClippingVideo) {
-        delay(200)
-        videoClipDuration = videoDurationRange
-    }
-
     val lazyGridState = rememberLazyGridState()
 
     val formatList: List<Format> by remember {
@@ -461,7 +453,10 @@ private fun FormatPageImpl(
                         isSplittingVideo = isSplittingVideo,
                         isClippingAvailable = isClippingAvailable,
                         isSplitByChapterAvailable = isSplitByChapterAvailable,
-                        onClippingToggled = { isClippingVideo = !isClippingVideo },
+                        onClippingToggled = {
+                            if (!isClippingVideo) videoClipDuration = videoDurationRange
+                            isClippingVideo = !isClippingVideo
+                        },
                         onSplittingToggled = { isSplittingVideo = !isSplittingVideo },
                         onRename = { showRenameDialog = true },
                         onOpenThumbnail = { uriHandler.openUri(thumbnail.toHttpsUrl()) },
@@ -470,28 +465,22 @@ private fun FormatPageImpl(
             }
 
             item(span = { GridItemSpan(maxLineSpan) }) {
-                var shouldUpdateClipDuration by remember { mutableStateOf(false) }
-
                 Column {
                     AnimatedVisibility(visible = isClippingVideo) {
                         Column {
                             val state =
-                                remember(isClippingVideo, showVideoClipDialog) {
+                                remember(isClippingVideo, showVideoClipDialog, videoDurationRange) {
                                     RangeSliderState(
-                                        activeRangeStart = videoClipDuration.start,
-                                        activeRangeEnd = videoClipDuration.endInclusive,
-                                        valueRange = videoDurationRange,
-                                        onValueChangeFinished = { shouldUpdateClipDuration = true },
+                                        startValue = videoClipDuration.start,
+                                        endValue = videoClipDuration.endInclusive,
+                                        trackRange = videoDurationRange,
                                     )
                                 }
-                            DisposableEffect(shouldUpdateClipDuration) {
-                                videoClipDuration = state.activeRangeStart..state.activeRangeEnd
-                                onDispose { shouldUpdateClipDuration = false }
-                            }
 
                             VideoSelectionSlider(
                                 modifier = Modifier.fillMaxWidth(),
                                 state = state,
+                                onValueChangeFinished = { videoClipDuration = it },
                                 onDiscard = { isClippingVideo = false },
                                 onDurationClick = { showVideoClipDialog = true },
                             )

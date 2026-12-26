@@ -143,6 +143,7 @@ import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.USE_CUSTOM_AUDIO_PRESET
 import com.junkfood.seal.util.VIDEO_FORMAT
 import com.junkfood.seal.util.VIDEO_QUALITY
+import com.junkfood.seal.util.xPostUrlFromText
 import kotlinx.coroutines.launch
 
 @Composable
@@ -335,6 +336,8 @@ internal fun errorReportUrl(action: Action): String =
         }
     }
 
+internal fun Configure.singleXPost(): String? = urlList.singleOrNull()?.let(::xPostUrlFromText)
+
 @Composable
 private fun DownloadDialogContent(
     modifier: Modifier = Modifier,
@@ -356,7 +359,17 @@ private fun DownloadDialogContent(
         when (state) {
             is Configure -> {
                 check(state.urlList.isNotEmpty())
-                if (state.urlList.size == 1) {
+                val xPost = remember(state) { state.singleXPost() }
+                if (xPost != null) {
+                    InputUrlPage(
+                        initialUrl = xPost,
+                        config = config,
+                        onConfigUpdate = {
+                            Config.updatePreferences(newValue = it, oldValue = config)
+                        },
+                        onActionPost = onActionPost,
+                    )
+                } else if (state.urlList.size == 1) {
                     ConfigurePage(
                         url = state.urlList.first(),
                         config = config,

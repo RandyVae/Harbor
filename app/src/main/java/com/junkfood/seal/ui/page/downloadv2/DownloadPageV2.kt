@@ -2,9 +2,14 @@ package com.junkfood.seal.ui.page.downloadv2
 
 import android.content.Intent
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.AnimationState
 import androidx.compose.animation.core.animateTo
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Arrangement
@@ -56,6 +61,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +71,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -72,6 +79,7 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -146,9 +154,7 @@ enum class Filter {
             Finished -> stringResource(R.string.status_completed)
         }
 
-    fun predict(entry: Pair<Task, Task.State>): Boolean {
-        if (this == All) return true
-        val state = entry.second.downloadState
+    internal fun matches(state: Task.DownloadState): Boolean {
         return when (this) {
             Downloading -> {
                 when (state) {
@@ -170,6 +176,41 @@ enum class Filter {
             }
         }
     }
+}
+
+internal data class QueueMediaCounts(
+    val video: Int,
+    val audio: Int,
+    val image: Int,
+)
+
+internal fun visibleQueueTasks(
+    entries: Map<Task, Task.State>,
+    filter: Filter,
+): List<Task> =
+    entries.entries
+        .asSequence()
+        .filter { (_, state) -> filter.matches(state.downloadState) }
+        .sortedBy { (_, state) -> state.downloadState }
+        .map { (task, _) -> task }
+        .toList()
+
+internal fun queueMediaCounts(
+    tasks: List<Task>,
+    states: Map<Task, Task.State>,
+): QueueMediaCounts {
+    var videos = 0
+    var images = 0
+    tasks.forEach { task ->
+        val viewState = states[task]?.viewState ?: return@forEach
+        when {
+            viewState.mediaKind == XMediaKind.IMAGE -> images++
+            viewState.mediaKind == XMediaKind.VIDEO ||
+                viewState.mediaKind == XMediaKind.GIF ||
+                !viewState.videoFormats.isNullOrEmpty() -> videos++
+        }
+    }
+    return QueueMediaCounts(video = videos, audio = tasks.size - videos - images, image = images)
 }
 
 sealed interface UiAction {
@@ -202,7 +243,7 @@ fun DownloadPageV2(
 ) {
     val view = LocalView.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
     val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
 
@@ -242,7 +283,7 @@ fun DownloadPageV2(
                 uriHandler.openUri(action.url)
             }
             is UiAction.ShareFile -> {
-                val shareTitle = context.getString(R.string.share)
+                val shareTitle = resources.getString(R.string.share)
                 FileUtil.createIntentForSharingFile(action.filePath)?.let {
                     context.startActivity(Intent.createChooser(it, shareTitle))
                 }
@@ -263,9 +304,13 @@ fun DownloadPageV2(
 
     LaunchedEffect(sheetValue) {
         if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
-            showDialog = true
-        } else {
-            launch { sheetState.hide() }.invokeOnCompletion { showDialog = false }
+            // A new share can arrive while the previous dialog is still sliding out.
+            if (showDialog) sheetState.show() else showDialog = true
+        } else if (showDialog) {
+            sheetState.hide()
+            if (!sheetState.isVisible && dialogViewModel.sheetValueFlow.value == sheetValue) {
+                showDialog = false
+            }
         }
     }
 
@@ -312,6 +357,9 @@ private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
 
 private const val HeaderSpacingDp = 28
 
+// Reopening even the same task needs its own sheet and dismissal coroutine.
+private class ActionSheetRequest(val task: Task)
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DownloadPageImplV2(
@@ -322,27 +370,28 @@ fun DownloadPageImplV2(
     onActionPost: (Task, UiAction) -> Unit,
 ) {
     var activeFilter by rememberSaveable { mutableStateOf(Filter.All) }
-    val filteredMap by
-        remember(activeFilter) {
-            derivedStateOf { taskDownloadStateMap.filter { activeFilter.predict(it.toPair()) } }
+    // Queue structure and counts stay stable as the active rows report progress.
+    val visibleTasks by
+        remember(taskDownloadStateMap, activeFilter) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                visibleQueueTasks(taskDownloadStateMap, activeFilter)
+            }
+        }
+    val mediaCounts by
+        remember(taskDownloadStateMap, visibleTasks) {
+            derivedStateOf(structuralEqualityPolicy()) {
+                queueMediaCounts(visibleTasks, taskDownloadStateMap)
+            }
         }
     val scope = rememberCoroutineScope()
     val compactHeight = LocalWindowHeightState.current == WindowHeightSizeClass.Compact
 
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
-    var selectedTask by remember { mutableStateOf<Task?>(null) }
+    var selectedSheet by remember { mutableStateOf<ActionSheetRequest?>(null) }
     val view = LocalView.current
 
     fun showActionSheet(task: Task) {
         view.slightHapticFeedback()
-        // Material 3 starts the entrance transition once the sheet has been measured.
-        selectedTask = task
-    }
-
-    LaunchedEffect(selectedTask, taskDownloadStateMap.size) {
-        if (!taskDownloadStateMap.contains(selectedTask)) {
-            selectedTask = null
-        }
+        selectedSheet = ActionSheetRequest(task)
     }
 
     Scaffold(
@@ -394,7 +443,7 @@ fun DownloadPageImplV2(
                                 selected = activeFilter == filter,
                                 onClick = {
                                     if (activeFilter == filter) {
-                                        if (filteredMap.isNotEmpty()) {
+                                        if (visibleTasks.isNotEmpty()) {
                                             scope.launch { lazyListState.animateScrollToItem(0) }
                                         }
                                         scope.launch {
@@ -420,70 +469,89 @@ fun DownloadPageImplV2(
                     }
                 }
 
-                if (filteredMap.isEmpty()) {
-                    // Keep the empty state below the filters and clear of the floating button.
-                    val buttonSpace =
-                        if (compactHeight) PaddingValues(end = 88.dp)
-                        else PaddingValues(bottom = 100.dp)
-                    DownloadQueuePlaceholder(
-                        modifier = Modifier.fillMaxSize().padding(windowInsetsPadding + buttonSpace)
-                    )
-                    return@CompositionLocalProvider
-                }
+                AnimatedContent(
+                    targetState = visibleTasks.isNotEmpty(),
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        fadeIn(tween(180)) togetherWith fadeOut(tween(120))
+                    },
+                    label = "download queue content",
+                ) { hasTasks ->
+                    if (!hasTasks) {
+                        // Keep the empty state below the filters and clear of the floating button.
+                        val buttonSpace =
+                            if (compactHeight) PaddingValues(end = 88.dp)
+                            else PaddingValues(bottom = 100.dp)
+                        DownloadQueuePlaceholder(
+                            modifier =
+                                Modifier.fillMaxSize().padding(windowInsetsPadding + buttonSpace)
+                        )
+                        return@AnimatedContent
+                    }
 
-                LazyVerticalGrid(
-                    modifier = Modifier,
-                    state = lazyListState,
-                    columns = GridCells.Adaptive(240.dp),
-                    contentPadding =
-                        windowInsetsPadding +
-                            PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
-                    horizontalArrangement = Arrangement.spacedBy(24.dp),
-                ) {
-                    if (filteredMap.isNotEmpty()) {
+                    LazyVerticalGrid(
+                        modifier = Modifier.fillMaxSize(),
+                        state = lazyListState,
+                        columns = GridCells.Adaptive(240.dp),
+                        contentPadding =
+                            windowInsetsPadding +
+                                PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
+                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    ) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
-                            val imageCount =
-                                filteredMap.count {
-                                    it.value.viewState.mediaKind == XMediaKind.IMAGE
-                                }
-                            val videoCount =
-                                filteredMap.count {
-                                    it.value.viewState.mediaKind == XMediaKind.VIDEO ||
-                                        it.value.viewState.mediaKind == XMediaKind.GIF ||
-                                        !it.value.viewState.videoFormats.isNullOrEmpty()
-                                }
                             SubHeader(
                                 modifier = Modifier,
-                                videoCount = videoCount,
-                                audioCount = filteredMap.size - videoCount - imageCount,
-                                imageCount = imageCount,
+                                videoCount = mediaCounts.video,
+                                audioCount = mediaCounts.audio,
+                                imageCount = mediaCounts.image,
                                 isGridView = isGridView,
                                 onToggleView = { isGridView = !isGridView },
                             )
                         }
-                    }
 
-                    if (isGridView) {
-                        items(
-                            items =
-                                filteredMap.toList().sortedBy { (_, state) -> state.downloadState },
-                            key = { (task, _) -> task.id },
-                        ) { (task, state) ->
-                            with(state.viewState) {
-                                VideoCardV2(
-                                    modifier = Modifier.padding(bottom = 20.dp).padding(),
-                                    viewState = this,
-                                    actionButton = {
-                                        ActionButton(
-                                            modifier = Modifier,
-                                            downloadState = state.downloadState,
-                                        ) {
-                                            onActionPost(task, it)
-                                        }
-                                    },
+                        if (isGridView) {
+                            items(
+                                items = visibleTasks,
+                                key = { task -> task.id },
+                                contentType = { "grid" },
+                            ) { task ->
+                                val state = rememberQueueState(task, taskDownloadStateMap) ?: return@items
+                                with(state.viewState) {
+                                    VideoCardV2(
+                                        modifier = Modifier.animateItem().padding(bottom = 20.dp),
+                                        viewState = this,
+                                        actionButton = {
+                                            ActionButton(
+                                                modifier = Modifier,
+                                                downloadState = state.downloadState,
+                                            ) {
+                                                onActionPost(task, it)
+                                            }
+                                        },
+                                        stateIndicator = {
+                                            CardStateIndicator(
+                                                modifier = Modifier,
+                                                downloadState = state.downloadState,
+                                            )
+                                        },
+                                        onButtonClick = { showActionSheet(task) },
+                                    )
+                                }
+                            }
+                        } else {
+                            items(
+                                items = visibleTasks,
+                                key = { task -> task.id },
+                                span = { GridItemSpan(maxLineSpan) },
+                                contentType = { "list" },
+                            ) { task ->
+                                val state = rememberQueueState(task, taskDownloadStateMap) ?: return@items
+                                VideoListItem(
+                                    modifier = Modifier.animateItem().padding(bottom = 16.dp),
+                                    viewState = state.viewState,
                                     stateIndicator = {
-                                        CardStateIndicator(
-                                            modifier = Modifier,
+                                        ListItemStateText(
+                                            modifier = Modifier.padding(top = 3.dp),
                                             downloadState = state.downloadState,
                                         )
                                     },
@@ -491,52 +559,52 @@ fun DownloadPageImplV2(
                                 )
                             }
                         }
-                    } else {
-                        items(
-                            items =
-                                filteredMap.toList().sortedBy { (_, state) -> state.downloadState },
-                            key = { (task, _) -> task.id },
-                            span = { GridItemSpan(maxLineSpan) },
-                        ) { (task, state) ->
-                            VideoListItem(
-                                modifier = Modifier.padding(bottom = 16.dp),
-                                viewState = state.viewState,
-                                stateIndicator = {
-                                    ListItemStateText(
-                                        modifier = Modifier.padding(top = 3.dp),
-                                        downloadState = state.downloadState,
-                                    )
-                                },
-                                onButtonClick = { showActionSheet(task) },
-                            )
-                        }
                     }
                 }
             }
         }
     }
-    if (selectedTask != null) {
-        val task = selectedTask!!
-        val (downloadState, _, viewState) = taskDownloadStateMap[task] ?: return
-        SealModalBottomSheet(
-            sheetState = sheetState,
-            contentPadding = PaddingValues(),
-            onDismissRequest = {
-                scope.launch { sheetState.hide() }.invokeOnCompletion { selectedTask = null }
-            },
-        ) {
-            SheetContent(
-                task = task,
-                downloadState = downloadState,
-                viewState = viewState,
-                onDismissRequest = {
-                    scope.launch { sheetState.hide() }.invokeOnCompletion { selectedTask = null }
-                },
-                onActionPost = onActionPost,
-            )
+    val request = selectedSheet ?: return
+    key(request) {
+        val task = request.task
+        val state = rememberQueueState(task, taskDownloadStateMap)
+        if (state == null) {
+            LaunchedEffect(Unit) { if (selectedSheet === request) selectedSheet = null }
+        } else {
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+            val sheetScope = rememberCoroutineScope()
+            val dismiss: () -> Unit = {
+                sheetScope.launch {
+                    sheetState.hide()
+                    if (!sheetState.isVisible && selectedSheet === request) selectedSheet = null
+                }
+            }
+            SealModalBottomSheet(
+                sheetState = sheetState,
+                contentPadding = PaddingValues(),
+                onDismissRequest = dismiss,
+            ) {
+                SheetContent(
+                    task = task,
+                    downloadState = state.downloadState,
+                    viewState = state.viewState,
+                    onDismissRequest = dismiss,
+                    onActionPost = onActionPost,
+                )
+            }
         }
     }
 }
+
+@Composable
+private fun rememberQueueState(
+    task: Task,
+    states: SnapshotStateMap<Task, Task.State>,
+): Task.State? =
+    remember(task, states) {
+            derivedStateOf(structuralEqualityPolicy()) { states[task] }
+        }
+        .value
 
 @Composable
 fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {

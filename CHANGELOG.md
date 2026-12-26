@@ -5,6 +5,26 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.0] - 2026-12-26
+
+### Added
+
+- Select video, image, or animated GIF from both shared X links and pasted X links.
+- Recover eligible single-video X posts through validated public MP4 metadata when yt-dlp metadata lookup fails.
+
+### Fixed
+
+- Preserve separate X video audio regardless of a previously saved audio-only preference.
+- Return real standalone image and video output paths to the download queue.
+- Stage X media downloads before publishing each completed file, and avoid overwriting a previous download.
+- Keep shared-link parsing, animation dismissal, and accessibility actions reliable across replacements and window recreation.
+- Move X downloads to short UTF-8-safe filenames and capture merged output paths from yt-dlp.
+
+### Changed
+
+- Update Compose Material 3 dependencies and app UI to Android 17 API 37.2.
+- Add Android 17 instrumentation coverage for share intent dispatch, activity recreation, and media output paths.
+
 ## [Harbor 2.0.0-alpha.14] - 2026-12-26
 
 ### Fixed
