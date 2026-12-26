@@ -280,16 +280,8 @@ fun DownloadDialog(
 private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost: (Action) -> Unit) {
     val view = LocalView.current
     val clipboardManager = LocalClipboardManager.current
-    val url =
-        state.action.run {
-            when (this) {
-                is Action.FetchFormats -> url
-                is Action.FetchPlaylist -> url
-                else -> {
-                    throw IllegalArgumentException()
-                }
-            }
-        }
+    val url = errorReportUrl(state.action)
+
     Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(
             imageVector = Icons.Outlined.ErrorOutline,
@@ -332,6 +324,16 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
         }
     }
 }
+
+internal fun errorReportUrl(action: Action): String =
+    action.run {
+        when (this) {
+            is Action.FetchFormats -> url
+            is Action.FetchPlaylist -> url
+            is Action.DownloadXMedia -> url
+            else -> ""
+        }
+    }
 
 @Composable
 private fun DownloadDialogContent(
