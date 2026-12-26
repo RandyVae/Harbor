@@ -9,19 +9,19 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `d51212e7`（2026-12-26），未提交 9 个文件
+- Git：`feature/harbor-x-media` @ `49cd65f2`（2026-12-26），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 21:18 by `sync.py`
+- 最后同步：2026-12-26 21:21 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 UI，并修复公开 X/Twitter 分享下载。
 - 当前阶段：Harbor 2.0.0-alpha.14 已修复 X HLS 音视频下载的 Android 长文件名失败。公开 SpaceX X 帖子在当前 APK 和 Android 17 上已成功下载并完成 H.264/AAC 全轨解码。
-- 进行中：提交并推送 alpha.14 ARM64 安装包，验证 GitHub 直链并创建变更 PR。
-- 下一步：核对 GitHub APK 与本地 SHA-256 一致，再将 PR URL 告知用户。
+- 进行中：无。alpha.14 源码与 ARM64 APK 已推送到 Harbor GitHub，变更 PR 已创建。
+- 下一步：由 PR review 确认后合入 `main`。如需正式签名安装包，配置 Harbor release keystore 后再发布。
 - 阻塞：完整 Android Lint 有 1 项既有 Belarus 复数资源错误和 190 条警告；X 图片/GIF 真实帖子下载尚未实机验收。Release APK 未配置正式签名，因此可安装预览包使用 debug 签名且 applicationId 带 `.debug`。
 - 最近一次更新：2026-12-26，Codex。24 项 JVM 单元测试、5 项 Android 17 instrumentation 均通过；单独串行的 Debug 与 R8 Release 构建成功。alpha.14 实际 X 分享下载 MP4 为 5,906,638 字节，含 1920×1080 H.264 8.066 秒视频轨和 AAC 双声道 8.149 秒音轨，`ffmpeg -xerror` 全轨解码通过。预览 APK SHA-256 为 `cdc03ad5a7dc2235efb38a52c00c190751718c66ed0347f3acc0f689c90b7d2c`。真实用户的其他 X 链接仍需按具体帖子核验。
 
