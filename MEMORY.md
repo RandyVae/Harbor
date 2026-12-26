@@ -9,18 +9,18 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `d51163ec`（2026-12-26），未提交 1 个文件
+- Git：`feature/harbor-x-media` @ `0236cb46`（2026-12-26），未提交 3 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 17:38 by `sync.py`
+- 最后同步：2026-12-26 17:43 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 界面并支持公开 X/Twitter 视频、图片和 GIF 下载。
-- 当前阶段：Harbor 2.0.0-alpha.7 已构建，单元测试通过；公开 GitHub 仓库 `RandyVae/Harbor` 已同步，默认分支为 `main`。
-- 进行中：公开仓库已验证，X 端实际下载仍需端到端验收。
+- 当前阶段：Harbor 2.0.0-alpha.7 已构建，单元测试通过；公开仓库 `RandyVae/Harbor` 的 `main` 已包含可下载的 arm64 debug 安装包。
+- 进行中：公开仓库源码和 arm64 安装包已核验；X 端实际下载仍需端到端验收。
 - 下一步：X syndication 接口恢复可访问后测试公开贴文视频、图片与 GIF 下载；配置 Harbor 自有发布仓库及签名后再启用发布更新。
 - 阻塞：本次开发环境请求 X syndication 接口收到 HTTP 403，因此真实帖子元数据解析与媒体下载尚未端到端验证。
 - 最近一次更新：2026-12-26，Codex。Harbor 已推送到自己的 GitHub 仓库，没有推送到 Seal 上游仓库。
@@ -29,6 +29,7 @@
 
 - 2026-12-26：保留上游 Kotlin namespace 以缩小改动面，使用 Harbor 独立 applicationId、应用名称与下载目录；更新检查在 Harbor 发布渠道配置前关闭。
 - 2026-12-26：启动器图标按用户指定改为简洁鸽子与穿身箭矢的非血腥线稿，保留薄荷绿底色并提供自适应单色层。
+- 2026-12-26：普通 Git 文件将安装包限制在 100 MB 内，通用 APK 约 160 MB，故仓库提供 62 MB arm64 debug 预览包并在 README 标注签名和包名。
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
 
