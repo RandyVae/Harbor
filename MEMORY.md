@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `eaba54d3`（2026-12-26），未提交 8 个文件
+- Git：`feature/harbor-x-media` @ `f70b195d`（2026-12-26），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 18:45 by `sync.py`
+- 最后同步：2026-12-26 18:46 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 界面并支持公开 X/Twitter 视频、图片和 GIF 下载。
-- 当前阶段：Harbor 2.0.0-alpha.10 ARM64 debug 包已构建；X 视频走 yt-dlp，图片/GIF 在 syndication 不可用时回退 FxTwitter/VxTwitter。15 项单元测试通过，新包待推送。
-- 进行中：发布 Alpha 10 到 `RandyVae/Harbor` 的 main 与 feature 分支并核对直链。
-- 下一步：完成 APK 上传与远程哈希核对；用户实际运行后再按真实 X 链接排查剩余问题。
+- 当前阶段：Harbor 2.0.0-alpha.10 ARM64 debug 包和 X 媒体修复已推送至公开仓库；15 项单元测试通过，公开 APK 与本地哈希一致。
+- 进行中：无。
+- 下一步：用户实际运行后如仍有问题，按真实 X 链接/接口错误继续排查。
 - 阻塞：实际媒体文件未下载用于验证；仅元数据验证成功。当前格式检查仍有 3 个既有未修改文件报格式不合规。
-- 最近一次更新：2026-12-26，Codex。yt-dlp 2026.10.21 对公开 X 视频返回 3 个格式；临时 live smoke tests 确认 FxTwitter 照片和 VxTwitter GIF 解析可用，均未获取媒体文件。Alpha 10 本地签名/构建已过，等待推送。
+- 最近一次更新：2026-12-26，Codex。yt-dlp 2026.10.21 对公开 X 视频返回 3 个格式；临时 live smoke tests 确认 FxTwitter 照片和 VxTwitter GIF 解析可用，均未获取媒体文件。Alpha 10 APK 直链返回 HTTP 200，远程哈希 `4432b90ff3e077db163b1c7062886cb8178253631496df2cbe39b06ea62ff798` 与本地相同；提交 `f70b195d` 已推送到 main 与 feature 分支。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
