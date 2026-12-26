@@ -6,6 +6,12 @@ import org.junit.Test
 
 class XVideoDownloadOptionsTest {
     @Test
+    fun xVideoLimitsFilenameLengthForHlsFragmentParts() {
+        assertEquals(120, DownloadUtil.xVideoFilenameLimit(isXStatusUrl = true))
+        assertNull(DownloadUtil.xVideoFilenameLimit(isXStatusUrl = false))
+    }
+
+    @Test
     fun xVideoWithoutManualFormatSelectsVideoAndAudio() {
         assertEquals(
             "bv*+ba/b",

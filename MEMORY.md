@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `9680c7ae`（2026-12-26），未提交 31 个文件
+- Git：`feature/harbor-x-media` @ `d51212e7`（2026-12-26），未提交 9 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 20:55 by `sync.py`
+- 最后同步：2026-12-26 21:18 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 UI，并修复公开 X/Twitter 分享下载。
-- 当前阶段：Harbor 2.0.0-alpha.13 修复 X 视频下载缺音轨问题，采用 yt-dlp 分离音视频格式合并，并串行获取 HLS 分片。Android 17 模拟器的公开 X 视频实测已下载出音视频轨。
-- 进行中：整理 alpha.13 ARM64 安装包并提交推送至 Harbor GitHub。
-- 下一步：验证 GitHub 安装包直链与 prerelease 下载页。
+- 当前阶段：Harbor 2.0.0-alpha.14 已修复 X HLS 音视频下载的 Android 长文件名失败。公开 SpaceX X 帖子在当前 APK 和 Android 17 上已成功下载并完成 H.264/AAC 全轨解码。
+- 进行中：提交并推送 alpha.14 ARM64 安装包，验证 GitHub 直链并创建变更 PR。
+- 下一步：核对 GitHub APK 与本地 SHA-256 一致，再将 PR URL 告知用户。
 - 阻塞：完整 Android Lint 有 1 项既有 Belarus 复数资源错误和 190 条警告；X 图片/GIF 真实帖子下载尚未实机验收。Release APK 未配置正式签名，因此可安装预览包使用 debug 签名且 applicationId 带 `.debug`。
-- 最近一次更新：2026-12-26，Codex。23 项 JVM 单元测试、5 项 API37 Android instrumentation 均通过；`assembleGenericDebug` 与 R8 `assembleGenericRelease` 成功。真实公开 X 视频已在 Android 17 模拟器下载并含视频、音频轨。已生成 ARM64 debug APK，SHA-256 为 `588ead5a54100ba69b1737dab95b7a935805d64d8f60a1a62aaf08157c6ea11b`。实际用户提供的 X 链接仍未验证。
+- 最近一次更新：2026-12-26，Codex。24 项 JVM 单元测试、5 项 Android 17 instrumentation 均通过；单独串行的 Debug 与 R8 Release 构建成功。alpha.14 实际 X 分享下载 MP4 为 5,906,638 字节，含 1920×1080 H.264 8.066 秒视频轨和 AAC 双声道 8.149 秒音轨，`ffmpeg -xerror` 全轨解码通过。预览 APK SHA-256 为 `cdc03ad5a7dc2235efb38a52c00c190751718c66ed0347f3acc0f689c90b7d2c`。真实用户的其他 X 链接仍需按具体帖子核验。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -40,6 +40,7 @@
 
 - 2026-12-26：Android 模拟器采用单台串行验证，结束后执行 `adb emu kill`；X 接口 403 限制已记录，不能据单元测试宣称真实下载通过。
 - 2026-12-26：公开 X 视频默认请求 `bv*+ba/b`、合并为 MP4，并将 HLS 并发分片限制为 1。Android 17 模拟器实测确认下载文件保留了音频和视频轨。
+- 2026-12-26：Alpha.13 仍因长标题加 HLS 音轨 ID 超过 Android 单文件名长度上限而失败。yt-dlp `--trim-filenames` 仅针对 X 视频设置为 120 字符，并新增真实安装包下载回归。Alpha.14 实测通过，HLS 分片能写完，音视频合并后可完全解码。
 
 ## 权威来源（细节以这些文件为准）
 

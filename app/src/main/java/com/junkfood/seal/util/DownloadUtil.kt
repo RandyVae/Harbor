@@ -79,6 +79,8 @@ object DownloadUtil {
 
     private const val X_VIDEO_FORMAT_SELECTOR = "bv*+ba/b"
 
+    private const val X_VIDEO_FILENAME_MAX_LENGTH = 120
+
     private const val CLIP_TIMESTAMP = "%(section_start)d-%(section_end)d"
 
     const val OUTPUT_TEMPLATE_DEFAULT = BASENAME + EXTENSION
@@ -511,6 +513,9 @@ object DownloadUtil {
     internal fun xVideoFormatSelector(isXStatusUrl: Boolean, selectedFormat: String): String? =
         if (isXStatusUrl) selectedFormat.ifBlank { X_VIDEO_FORMAT_SELECTOR } else null
 
+    internal fun xVideoFilenameLimit(isXStatusUrl: Boolean): Int? =
+        if (isXStatusUrl) X_VIDEO_FILENAME_MAX_LENGTH else null
+
     internal fun xVideoMergeOutputFormat(isXStatusUrl: Boolean, mergeToMkv: Boolean): String? =
         if (!isXStatusUrl) null else if (mergeToMkv) "mkv" else "mp4"
 
@@ -761,6 +766,9 @@ object DownloadUtil {
                         // "no-youtube-unavailable-videos")
                     } else {
                         addOption("--no-playlist")
+                    }
+                    xVideoFilenameLimit(isXStatusUrl)?.let { filenameLimit ->
+                        addOption("--trim-filenames", filenameLimit)
                     }
 
                     if (aria2c) {

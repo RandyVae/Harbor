@@ -5,6 +5,13 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.0-alpha.14] - 2026-12-26
+
+### Fixed
+
+- Limit X video output filenames so HLS audio/video fragment suffixes remain within Android's per-file name limit.
+- Cover the X-specific filename limit with a regression test while leaving other sites unchanged.
+
 ## [Harbor 2.0.0-alpha.13] - 2026-12-26
 
 ### Fixed
