@@ -5,6 +5,12 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.0-alpha.9] - 2026-12-26
+
+### Fixed
+
+- Route X video downloads through yt-dlp's Twitter extractor instead of the blocked syndication endpoint.
+
 ## [Harbor 2.0.0-alpha.8] - 2026-12-26
 
 ### Fixed

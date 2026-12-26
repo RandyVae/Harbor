@@ -22,6 +22,19 @@ import kotlinx.coroutines.withContext
 
 private const val TAG = "DownloadDialogViewModel"
 
+internal sealed interface XMediaDownloadRoute {
+    data class YtDlp(val url: String) : XMediaDownloadRoute
+
+    data class ResolveDirectMedia(val url: String, val mediaKind: XMediaKind) : XMediaDownloadRoute
+}
+
+internal fun xMediaDownloadRoute(action: DownloadDialogViewModel.Action.DownloadXMedia) =
+    if (action.mediaKind == XMediaKind.VIDEO) {
+        XMediaDownloadRoute.YtDlp(action.url)
+    } else {
+        XMediaDownloadRoute.ResolveDirectMedia(action.url, action.mediaKind)
+    }
+
 class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel() {
 
     sealed interface SelectionState {
@@ -190,14 +203,31 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun downloadXMedia(action: Action.DownloadXMedia) {
         val preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
+        when (val route = xMediaDownloadRoute(action)) {
+            is XMediaDownloadRoute.YtDlp -> {
+                downloadWithPreset(listOf(route.url), preferences)
+                return
+            }
+
+            is XMediaDownloadRoute.ResolveDirectMedia -> {
+                resolveAndQueueXMedia(route, preferences, action)
+            }
+        }
+    }
+
+    private fun resolveAndQueueXMedia(
+        route: XMediaDownloadRoute.ResolveDirectMedia,
+        preferences: DownloadUtil.DownloadPreferences,
+        action: Action.DownloadXMedia,
+    ) {
         val job =
             viewModelScope.launch(Dispatchers.IO) {
                 try {
-                    val media = XMediaResolver.resolve(action.url, action.mediaKind)
+                    val media = XMediaResolver.resolve(route.url, route.mediaKind)
                     withContext(Dispatchers.Main) {
                         media.forEach { item ->
                             downloader.enqueue(
-                                Task(url = action.url, type = item, preferences = preferences)
+                                Task(url = route.url, type = item, preferences = preferences)
                             )
                         }
                         hideDialog()
