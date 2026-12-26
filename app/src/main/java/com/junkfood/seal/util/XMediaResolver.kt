@@ -22,6 +22,8 @@ object XMediaResolver {
     private val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
     private val statusPath = Regex("/(?:[^/]+/status|i/web/status)/([0-9]+)(?:/|$)")
 
+    private data class MediaCandidate(val url: String, val thumbnailUrl: String? = null)
+
     fun isXStatusUrl(url: String): Boolean = statusId(url) != null
 
     fun statusId(url: String): String? {
@@ -33,18 +35,40 @@ object XMediaResolver {
 
     fun resolve(url: String, mediaKind: XMediaKind): List<Task.TypeInfo.XMedia> {
         val id = statusId(url) ?: error("Enter a public X or Twitter post URL.")
-        val requestUrl =
-            "https://cdn.syndication.twimg.com/tweet-result" +
-                "?id=$id&lang=en&token=${syndicationToken(id)}"
-        val request = Request.Builder().url(requestUrl).header("User-Agent", "Googlebot").build()
-        val body =
-            client.newCall(request).execute().use { response ->
-                check(response.isSuccessful) {
-                    "X media details are unavailable (HTTP ${response.code})."
-                }
-                response.body?.string() ?: error("X returned an empty media response.")
+        var lastError: Exception? = null
+        for ((sourceName, requestUrl) in mediaRequests(id, mediaKind)) {
+            try {
+                return parseMedia(url, id, fetchJson(sourceName, requestUrl), mediaKind)
+            } catch (exception: Exception) {
+                lastError = exception
             }
-        return parseMedia(url, id, body, mediaKind)
+        }
+        throw lastError ?: IllegalStateException("X media details are unavailable.")
+    }
+
+    private fun mediaRequests(statusId: String, mediaKind: XMediaKind): List<Pair<String, String>> {
+        val syndicationUrl =
+            "https://cdn.syndication.twimg.com/tweet-result" +
+                "?id=$statusId&lang=en&token=${syndicationToken(statusId)}"
+        val fxTwitterUrl = "https://api.fxtwitter.com/Twitter/status/$statusId"
+        val vxTwitterUrl = "https://api.vxtwitter.com/Twitter/status/$statusId"
+        val fallbackUrls =
+            when (mediaKind) {
+                XMediaKind.IMAGE -> listOf("FxTwitter" to fxTwitterUrl, "VxTwitter" to vxTwitterUrl)
+                XMediaKind.GIF -> listOf("VxTwitter" to vxTwitterUrl, "FxTwitter" to fxTwitterUrl)
+                XMediaKind.VIDEO -> listOf("FxTwitter" to fxTwitterUrl, "VxTwitter" to vxTwitterUrl)
+            }
+        return listOf("X syndication" to syndicationUrl) + fallbackUrls
+    }
+
+    private fun fetchJson(sourceName: String, requestUrl: String): String {
+        val request = Request.Builder().url(requestUrl).header("User-Agent", "Harbor/2.x").build()
+        return client.newCall(request).execute().use { response ->
+            check(response.isSuccessful) {
+                "$sourceName media details are unavailable (HTTP ${response.code})."
+            }
+            response.body?.string() ?: error("$sourceName returned an empty media response.")
+        }
     }
 
     internal fun parseMedia(
@@ -55,25 +79,85 @@ object XMediaResolver {
     ): List<Task.TypeInfo.XMedia> {
         val root = json.parseToJsonElement(body).jsonObject
         val author = root.authorName()
-        val urls =
-            when (mediaKind) {
-                XMediaKind.IMAGE -> root.photoUrls()
-                XMediaKind.VIDEO -> root.videoUrls(includeGif = false)
-                XMediaKind.GIF -> root.videoUrls(includeGif = true)
-            }.distinct()
+        val candidates =
+            when {
+                root["tweet"]?.jsonObjectOrNull() != null -> root.fxTwitterMedia(mediaKind)
+                root["media_extended"].asArray() != null -> root.vxTwitterMedia(mediaKind)
+                else -> root.syndicationMedia(mediaKind)
+            }.distinctBy { it.url }
 
-        check(urls.isNotEmpty()) {
+        check(candidates.isNotEmpty()) {
             "No public ${mediaKind.name.lowercase()} media was found in this X post."
         }
-        return urls.mapIndexed { index, mediaUrl ->
+        return candidates.mapIndexed { index, candidate ->
             Task.TypeInfo.XMedia(
-                mediaUrl = mediaUrl,
+                mediaUrl = candidate.url,
                 mediaKind = mediaKind,
                 statusId = statusId,
                 author = author,
                 index = index + 1,
-                thumbnailUrl = root.videoPosterUrl().orEmpty(),
+                thumbnailUrl = candidate.thumbnailUrl ?: root.videoPosterUrl().orEmpty(),
             )
+        }
+    }
+
+    private fun JsonObject.syndicationMedia(mediaKind: XMediaKind): List<MediaCandidate> =
+        when (mediaKind) {
+            XMediaKind.IMAGE -> photoUrls().map { MediaCandidate(it) }
+            XMediaKind.VIDEO -> videoUrls(includeGif = false).map { MediaCandidate(it) }
+            XMediaKind.GIF -> videoUrls(includeGif = true).map { MediaCandidate(it) }
+        }
+
+    private fun JsonObject.fxTwitterMedia(mediaKind: XMediaKind): List<MediaCandidate> {
+        val media =
+            this["tweet"]?.jsonObjectOrNull()?.get("media")?.jsonObjectOrNull()
+                ?: return emptyList()
+        val items =
+            when (mediaKind) {
+                XMediaKind.IMAGE -> media["photos"].asArray().orEmpty()
+                XMediaKind.VIDEO -> media["videos"].asArray().orEmpty()
+                XMediaKind.GIF ->
+                    media["all"].asArray().orEmpty().filter { item ->
+                        item.jsonObjectOrNull()?.mediaType() in GIF_TYPES
+                    }
+            }
+        return items.mapNotNull { element ->
+            val item = element.jsonObjectOrNull() ?: return@mapNotNull null
+            val rawUrl = item["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val url =
+                if (mediaKind == XMediaKind.IMAGE) originalImageUrl(rawUrl)
+                else supportedVideoUrl(rawUrl)
+            url?.let {
+                MediaCandidate(
+                    url = it,
+                    thumbnailUrl = item["thumbnail_url"]?.jsonPrimitive?.contentOrNull,
+                )
+            }
+        }
+    }
+
+    private fun JsonObject.vxTwitterMedia(mediaKind: XMediaKind): List<MediaCandidate> {
+        val items = this["media_extended"].asArray().orEmpty()
+        return items.mapNotNull { element ->
+            val item = element.jsonObjectOrNull() ?: return@mapNotNull null
+            val type = item.mediaType()
+            val matchesKind =
+                when (mediaKind) {
+                    XMediaKind.IMAGE -> type == "photo" || type == "image"
+                    XMediaKind.VIDEO -> type == "video"
+                    XMediaKind.GIF -> type == "gif" || type == "animated_gif"
+                }
+            if (!matchesKind) return@mapNotNull null
+            val rawUrl = item["url"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
+            val url =
+                if (mediaKind == XMediaKind.IMAGE) originalImageUrl(rawUrl)
+                else supportedVideoUrl(rawUrl)
+            url?.let {
+                MediaCandidate(
+                    url = it,
+                    thumbnailUrl = item["thumbnail_url"]?.jsonPrimitive?.contentOrNull,
+                )
+            }
         }
     }
 
@@ -110,13 +194,12 @@ object XMediaResolver {
             integerDigits.add(0, (integerPart % RADIX).toInt())
             integerPart /= RADIX
         } while (integerPart > 0)
-        val encoded =
-            buildString {
-                integerDigits.forEach { append(BASE36[it]) }
-                fractionDigits.forEach { digit ->
-                    if (digit == DOT) append('.') else append(BASE36[digit])
-                }
+        val encoded = buildString {
+            integerDigits.forEach { append(BASE36[it]) }
+            fractionDigits.forEach { digit ->
+                if (digit == DOT) append('.') else append(BASE36[digit])
             }
+        }
         return encoded.filterNot { it == '0' || it == '.' }
     }
 
@@ -125,6 +208,8 @@ object XMediaResolver {
                 this["user"]?.jsonObject?.get("screen_name"),
                 this["author"]?.jsonObject?.get("screen_name"),
                 this["author"]?.jsonObject?.get("name"),
+                this["tweet"]?.jsonObjectOrNull()?.get("author")?.jsonObjectOrNull()?.get("name"),
+                this["user_name"],
             )
             .mapNotNull { it?.jsonPrimitive?.contentOrNull }
             .firstOrNull()
@@ -154,12 +239,15 @@ object XMediaResolver {
 
     private fun JsonObject.videoUrls(includeGif: Boolean): List<String> {
         val results = mutableListOf<String>()
-        this["video"]?.bestVideoVariant()?.let(results::add)
-        if (includeGif) this["animatedGif"]?.bestVideoVariant()?.let(results::add)
+        if (includeGif) {
+            this["animatedGif"]?.bestVideoVariant()?.let(results::add)
+        } else {
+            this["video"]?.bestVideoVariant()?.let(results::add)
+        }
         mediaDetails().forEach { detail ->
             val type = detail.mediaType()
             val isGif = type == "animated_gif" || type == "animatedgif"
-            if (type == "video" || (includeGif && isGif)) {
+            if ((includeGif && isGif) || (!includeGif && type == "video")) {
                 detail["video_info"]?.bestVideoVariant()?.let(results::add)
             }
         }
@@ -243,6 +331,7 @@ object XMediaResolver {
             "mobile.twitter.com",
             "m.twitter.com",
         )
+    private val GIF_TYPES = setOf("gif", "animated_gif", "animatedgif")
     private const val RADIX = 36
     private const val BASE36 = "0123456789abcdefghijklmnopqrstuvwxyz"
     private const val DOT = -2

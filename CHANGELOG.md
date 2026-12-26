@@ -5,6 +5,13 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.0-alpha.10] - 2026-12-26
+
+### Fixed
+
+- Fall back to FxTwitter and VxTwitter metadata when X syndication cannot provide photos or GIFs.
+- Keep animated GIF selection separate from regular X videos.
+
 ## [Harbor 2.0.0-alpha.9] - 2026-12-26
 
 ### Fixed

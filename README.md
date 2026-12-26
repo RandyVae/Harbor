@@ -7,6 +7,7 @@ Harbor is an Android media downloader derived from [Seal](https://github.com/Jun
 - Download media from sites supported by yt-dlp.
 - Select video, image, or GIF media from a public X/Twitter post.
 - Convert X animated GIF posts to `.gif` with the bundled FFmpeg runtime.
+- Use FxTwitter/VxTwitter public metadata APIs for X images or GIFs when X syndication cannot resolve them. These requests send the public post ID without account cookies.
 - Use dynamic color, dark theme, and adaptive Compose layouts.
 
 X media access depends on the availability of X's public syndication endpoint. Private posts and media that require account access are not supported by the X-specific image/GIF flow.
@@ -24,7 +25,7 @@ The APK is written under `app/build/outputs/apk/generic/debug/`.
 
 ## Install the preview build
 
-[Download Harbor 2.0.0-alpha.9 for ARM64](https://github.com/RandyVae/Harbor/raw/refs/heads/main/downloads/Harbor-2.0.0-alpha.9-arm64-debug.apk?download=1).
+[Download Harbor 2.0.0-alpha.10 for ARM64](https://github.com/RandyVae/Harbor/raw/refs/heads/main/downloads/Harbor-2.0.0-alpha.10-arm64-debug.apk?download=1).
 
 This is a debug-signed preview APK for ARM64 Android devices. Its application ID is `com.harbor.downloader.debug`, so it installs separately from a future release-signed Harbor build.
 

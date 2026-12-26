@@ -119,6 +119,94 @@ class XMediaResolverTest {
     }
 
     @Test
+    fun fxTwitterFallbackExtractsOriginalPhotos() {
+        val response =
+            """
+            {
+              "tweet": {
+                "author": {"name": "Harbor Test"},
+                "media": {
+                  "photos": [
+                    {"type": "photo", "url": "https://pbs.twimg.com/media/photo?format=jpg&name=small"}
+                  ],
+                  "videos": []
+                }
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.IMAGE,
+            )
+
+        assertEquals(1, media.size)
+        assertEquals("Harbor Test", media.single().author)
+        assertEquals(
+            "https://pbs.twimg.com/media/photo?format=jpg&name=orig",
+            media.single().mediaUrl,
+        )
+    }
+
+    @Test
+    fun vxTwitterFallbackExtractsAnimatedGifMp4() {
+        val response =
+            """
+            {
+              "user_name": "Harbor Test",
+              "media_extended": [{
+                "type": "gif",
+                "url": "https://video.twimg.com/tweet_video/animated.mp4",
+                "thumbnail_url": "https://pbs.twimg.com/tweet_video_thumb/animated.jpg"
+              }]
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.GIF,
+            )
+
+        assertEquals(XMediaKind.GIF, media.single().mediaKind)
+        assertEquals("Harbor Test", media.single().author)
+        assertEquals("https://video.twimg.com/tweet_video/animated.mp4", media.single().mediaUrl)
+    }
+
+    @Test
+    fun gifSelectionDoesNotIncludeRegularVideo() {
+        val response =
+            """
+            {
+              "video": {
+                "variants": [{"url": "https://video.twimg.com/regular-video.mp4"}]
+              },
+              "animatedGif": {
+                "variants": [{"url": "https://video.twimg.com/animated-gif.mp4"}]
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.GIF,
+            )
+
+        assertEquals("https://video.twimg.com/animated-gif.mp4", media.single().mediaUrl)
+    }
+
+    @Test
     fun generatesTheSyndicationTokenUsedByYtDlp() {
         assertEquals("3vmksnaiclg", XMediaResolver.syndicationToken("1600009362759733248"))
     }
