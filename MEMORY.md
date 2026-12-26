@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `d519c445`（2026-12-26），未提交 8 个文件
+- Git：`feature/harbor-x-media` @ `97ab9853`（2026-12-26），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 18:11 by `sync.py`
+- 最后同步：2026-12-26 18:12 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 界面并支持公开 X/Twitter 视频、图片和 GIF 下载。
-- 当前阶段：Harbor 2.0.0-alpha.8 ARM64 debug 包已构建；完整单元测试通过，模拟器复现 HTTP 403 错误后不再闪退。源码和新 APK 待推送至公开仓库。
-- 进行中：发布 Harbor 2.0.0-alpha.8 预览包到 `RandyVae/Harbor` 的 main 与 feature 分支。
+- 当前阶段：Harbor 2.0.0-alpha.8 ARM64 debug 包已构建并推送至公开仓库；完整单元测试通过，模拟器复现 HTTP 403 错误后不再闪退。远程 APK 与本地构建哈希一致。
+- 进行中：无。
 - 下一步：X syndication 接口恢复可访问后测试公开贴文视频、图片与 GIF 下载；配置 Harbor 自有发布仓库及签名后再启用正式发布更新。
 - 阻塞：模拟器与开发环境请求 X syndication 接口均收到 HTTP 403，因此真实帖文媒体下载尚未端到端验证；当前修复确保错误会在界面显示，不会退出应用。
-- 最近一次更新：2026-12-26，Codex。修复 `DownloadDialogV2.ErrorPage` 未处理 `DownloadXMedia` 动作而崩溃的问题，新增回归测试，模拟器验证错误页可见且进程存活。APK 直链在当前环境仍可下载并逐字节核对；README 改为直接下载。Harbor 已推送到自己的 GitHub 仓库，没有推送到 Seal 上游仓库。
+- 最近一次更新：2026-12-26，Codex。修复 `DownloadDialogV2.ErrorPage` 未处理 `DownloadXMedia` 动作而崩溃的问题，新增回归测试，模拟器验证错误页可见且进程存活。Alpha 8 APK 直链返回 HTTP 200，远程文件与本地哈希一致；提交 `97ab9853` 已推送到 `RandyVae/Harbor` 的 main 与 feature 分支，没有推送到 Seal 上游仓库。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
