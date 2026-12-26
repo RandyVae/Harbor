@@ -7,21 +7,32 @@ import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.toHttpsUrl
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
-import kotlin.math.roundToInt
+
+@Serializable
+enum class XMediaKind {
+    VIDEO,
+    IMAGE,
+    GIF,
+}
 
 private val TypeInfo.id: String
     get() =
         when (this) {
             is TypeInfo.CustomCommand -> "${template.id}_${template.name}"
+            is TypeInfo.XMedia -> "x_${mediaKind.name}_${mediaUrl.hashCode()}_$index"
             is TypeInfo.Playlist -> "$index"
             TypeInfo.URL -> ""
         }
 
-private fun makeId(url: String, type: TypeInfo, preferences: DownloadUtil.DownloadPreferences): String =
-    "${url}_${type.id}_${preferences.hashCode()}"
+private fun makeId(
+    url: String,
+    type: TypeInfo,
+    preferences: DownloadUtil.DownloadPreferences,
+): String = "${url}_${type.id}_${preferences.hashCode()}"
 
 @Serializable
 data class Task(
@@ -43,6 +54,16 @@ data class Task(
         @Serializable data class Playlist(val index: Int = 0) : TypeInfo
 
         @Serializable data class CustomCommand(val template: CommandTemplate) : TypeInfo
+
+        @Serializable
+        data class XMedia(
+            val mediaUrl: String,
+            val mediaKind: XMediaKind,
+            val statusId: String,
+            val author: String = "",
+            val index: Int = 1,
+            val thumbnailUrl: String = "",
+        ) : TypeInfo
 
         @Serializable data object URL : TypeInfo
     }
@@ -136,8 +157,28 @@ data class Task(
         val thumbnailUrl: String? = null,
         val videoFormats: List<Format>? = null,
         val audioOnlyFormats: List<Format>? = null,
+        val mediaKind: XMediaKind? = null,
     ) {
         companion object {
+            fun fromXMedia(task: Task, media: TypeInfo.XMedia): ViewState =
+                ViewState(
+                    url = task.url,
+                    title =
+                        buildString {
+                            append(media.author.ifBlank { "X" })
+                            append(" - ")
+                            append(media.statusId)
+                            if (media.index > 1) append(" #${media.index}")
+                        },
+                    uploader = media.author.ifBlank { "X" },
+                    extractorKey = "Twitter",
+                    thumbnailUrl =
+                        media.thumbnailUrl.ifBlank {
+                            if (media.mediaKind == XMediaKind.IMAGE) media.mediaUrl else ""
+                        },
+                    mediaKind = media.mediaKind,
+                )
+
             fun fromVideoInfo(info: VideoInfo): ViewState {
                 val formats =
                     info.requestedFormats

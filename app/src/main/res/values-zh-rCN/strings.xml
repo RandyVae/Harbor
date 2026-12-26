@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="media_url">媒体链接</string>
+    <string name="x_media_title">X 媒体下载</string>
+    <string name="x_media_description">选择从此公开帖子下载视频、图片或 GIF 动图。</string>
+    <string name="images">图片</string>
+    <string name="gif">GIF 动图</string>
     <string name="video_url">视频链接</string>
     <string name="video_directory">视频目录</string>
     <string name="extract_audio">保存为音频</string>
@@ -41,10 +46,13 @@
     <string name="about_page">版本、意见反馈、自动更新</string>
     <string name="back">返回</string>
     <string name="version">当前版本</string>
-    <string name="release">版本发布</string>
-    <string name="release_desc">查看最新版本与更新日记</string>
+    <string name="release">上游项目发布</string>
+    <string name="release_desc">查看 GPL 开源项目的版本说明</string>
     <string name="readme_desc">查看 GitHub 项目地址与应用说明</string>
     <string name="video">视频</string>
+    <plurals name="image_count">
+        <item quantity="other">%d 张图片</item>
+    </plurals>
     <string name="checked">已选中</string>
     <string name="credits">致谢</string>
     <string name="credits_desc">资源与开源软件</string>
@@ -127,7 +135,7 @@
     <string name="permission_issue_desc">无法下载到除 Download/ 及 Documents/ 以外的目录</string>
     <string name="battery_configuration">后台下载设置</string>
     <string name="battery_configuration_desc">允许本应用在后台运行以在后台进行下载</string>
-    <string name="service_title">Seal 正在进行下载…</string>
+    <string name="service_title">Harbor 正在进行下载…</string>
     <string name="unknown_error">出现不可预知的错误</string>
     <string name="translate">翻译</string>
     <string name="translate_desc">在 Weblate 上帮助我们翻译此应用</string>
@@ -170,7 +178,7 @@
     <string name="sponsorblock_categories">SponsorBlock 分类标记</string>
     <string name="check_for_updates">检查更新</string>
     <string name="check_for_updates_desc">自动检查并更新到 GitHub 上的最新版本</string>
-    <string name="app_up_to_date">当前版本已为最新</string>
+    <string name="app_up_to_date">Harbor 尚未配置发布更新渠道</string>
     <string name="app_update_failed">更新过程中出现错误</string>
     <string name="update">更新</string>
     <string name="aria2_desc">使用 aria2c 下载器进行下载</string>
@@ -256,6 +264,7 @@
 \n
 \n预览版本可能不太稳定，如在使用的过程中遇到任何问题，请毫不犹豫向我们进行反馈，以帮助我们更好地优化应用。</string>
     <string name="update_channel">更新频道</string>
+    <string name="harbor_updates_unconfigured">Harbor 尚未连接到自己的发布仓库。此版本不会从上游 Seal 仓库下载或安装更新。</string>
     <string name="auto_update">自动更新</string>
     <string name="enable_auto_update">启用自动更新</string>
     <string name="discard">撤销</string>
@@ -289,7 +298,7 @@
     <string name="clip_video_desc">在格式选择页面进行视频剪辑</string>
     <string name="clip_video_dialog_msg">该功能将使用 FFmpeg 以下载选定部分的视频，该功能仍处于试验阶段，剪辑不会完全准确，且并非所有格式都支持该功能，使用该功能时的下载速度将会显著减慢。</string>
     <string name="audio_format">音频格式</string>
-    <string name="auto_update_disabled_msg">%1$s 版本无法使用自动更新，如果你的设备并未安装 %1$s，或想要升级到测试版本以提前体验 Seal 中即将加入的新功能，请考虑 %2$s。</string>
+    <string name="auto_update_disabled_msg">Harbor 尚未配置自己的更新渠道，因此 %1$s 版本不能自动更新。</string>
     <string name="switch_to_github_builds">切换至 GitHub 版本</string>
     <string name="okay">好</string>
     <string name="got_it">好</string>
@@ -336,9 +345,9 @@
     <string name="refresh_cookies_desc">点击打开网页以刷新 cookies：</string>
     <string name="ua_header">用户代理</string>
     <string name="export_to_file">导出到文件</string>
-    <string name="custom_command_usage_msg">yt-dlp 是一款强大的命令行视频下载工具。通过提供直观的图形用户界面（GUI）、 常见命令行的预设以及其他附加功能，Seal 使该工具更易使用。
+    <string name="custom_command_usage_msg">yt-dlp 是一款强大的命令行视频下载工具。通过提供直观的图形用户界面（GUI）、 常见命令行的预设以及其他附加功能，Harbor 使该工具更易使用。
 \n
-\n对于 yt-dlp 的高级用法，Seal 允许你直接创建、保存并执行自定义的命令行模板，就像在命令行终端上操作一样。
+\n对于 yt-dlp 的高级用法，Harbor 允许你直接创建、保存并执行自定义的命令行模板，就像在命令行终端上操作一样。
 \n
 \n使用自定义命令行时，多数 GUI 选项和功能会被禁用。</string>
     <string name="presets">预设</string>
@@ -424,7 +433,7 @@
     <string name="custom_format_selection_desc">选择格式和字幕并进一步定制</string>
     <string name="task_added">已添加任务到队列</string>
     <string name="you_ll_find_your_downloads_here">你会在这里找到下载文件</string>
-    <string name="download_hint">轻按下载按钮或分享视频链接到本应用来启动下载</string>
+    <string name="download_hint">粘贴或分享受支持网站的链接，也可使用公开 X 帖子链接。</string>
     <string name="status_downloaded">已下载</string>
     <string name="all">全部</string>
     <string name="select_multiple_link">从 %1$d 个链接中选择</string>

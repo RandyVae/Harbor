@@ -61,7 +61,9 @@ fun AppUpdater() {
 
     LaunchedEffect(Unit) {
         if (
-            !PreferenceUtil.isNetworkAvailableForDownload() || !PreferenceUtil.isAutoUpdateEnabled()
+            !UpdateUtil.isReleaseChannelConfigured ||
+                !PreferenceUtil.isNetworkAvailableForDownload() ||
+                !PreferenceUtil.isAutoUpdateEnabled()
         )
             return@LaunchedEffect
         withContext(Dispatchers.IO) {

@@ -5,6 +5,19 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.0-alpha.6] - 2026-12-26
+
+### Added
+
+- Download public X/Twitter post videos, images, and animated GIFs.
+- Select an X media type in the Material 3 download sheet.
+
+### Changed
+
+- Rebrand the Android app as Harbor and use a distinct application ID and download folder.
+- Keep upstream Seal release checks disabled until a Harbor release channel is configured.
+- Refresh the empty download queue and X media counters for Material 3.
+
 ## [v2.0.0][2.0.0] - unreleased
 
 ### Notable changes from v1.13

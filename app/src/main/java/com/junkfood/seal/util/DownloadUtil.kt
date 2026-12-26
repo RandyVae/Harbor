@@ -21,6 +21,8 @@ import com.junkfood.seal.Downloader.toNotificationId
 import com.junkfood.seal.R
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.database.objects.DownloadedVideoInfo
+import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.ui.page.settings.network.Cookie
 import com.junkfood.seal.util.FileUtil.getArchiveFile
 import com.junkfood.seal.util.FileUtil.getConfigFile
@@ -38,13 +40,23 @@ import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLException
 import com.yausername.youtubedl_android.YoutubeDLRequest
 import com.yausername.youtubedl_android.YoutubeDLResponse
+import java.io.File
+import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import java.util.Locale
+import okhttp3.Call
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 object DownloadUtil {
+
+    private val xMediaClient = OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build()
+    private val xMediaCalls = ConcurrentHashMap<String, Call>()
 
     object CookieScheme {
         const val NAME = "name"
@@ -531,11 +543,12 @@ object DownloadUtil {
                     7 -> "+res"
                     else -> ""
                 }
-            val sorter = if (videoFormat == FORMAT_COMPATIBILITY) {
-                connectWithDelimiter(format, res, delimiter = ",")
-            } else {
-                connectWithDelimiter(res, format, delimiter = ",")
-            }
+            val sorter =
+                if (videoFormat == FORMAT_COMPATIBILITY) {
+                    connectWithDelimiter(format, res, delimiter = ",")
+                } else {
+                    connectWithDelimiter(res, format, delimiter = ",")
+                }
             return@run sorter
         }
 
@@ -823,6 +836,173 @@ object DownloadUtil {
             )
         }
     }
+
+    fun downloadXMedia(
+        media: Task.TypeInfo.XMedia,
+        taskId: String,
+        preferences: DownloadPreferences,
+        progressCallback: ((Float, Long, String) -> Unit)?,
+    ): Result<List<String>> = runCatching {
+        val outputDirectory =
+            if (preferences.sdcard) {
+                context.getSdcardTempDir(taskId.hashCode().toString())
+            } else {
+                File(if (preferences.privateDirectory) App.privateDownloadDir else videoDownloadDir)
+            }
+        check(outputDirectory.mkdirs() || outputDirectory.isDirectory) {
+            "Could not create the selected download directory."
+        }
+
+        val baseName = media.fileBaseName(preferences.newTitle)
+        outputDirectory
+            .listFiles()
+            ?.filter { it.name.startsWith("$baseName.") }
+            ?.forEach { it.delete() }
+        val downloadedFile =
+            when (media.mediaKind) {
+                XMediaKind.IMAGE ->
+                    downloadXImage(
+                        mediaUrl = media.mediaUrl,
+                        baseName = baseName,
+                        outputDirectory = outputDirectory,
+                        taskId = taskId,
+                        progressCallback = progressCallback,
+                    )
+                XMediaKind.VIDEO,
+                XMediaKind.GIF ->
+                    downloadXVideo(
+                        media = media,
+                        baseName = baseName,
+                        outputDirectory = outputDirectory,
+                        taskId = taskId,
+                        preferences = preferences,
+                        progressCallback = progressCallback,
+                    )
+            }
+
+        when {
+            preferences.sdcard -> {
+                val copiedPaths =
+                    moveFilesToSdcard(tempPath = outputDirectory, sdcardUri = preferences.sdcardUri)
+                        .getOrThrow()
+                if (preferences.privateMode) emptyList() else copiedPaths
+            }
+            preferences.privateMode -> emptyList()
+            else ->
+                FileUtil.scanFileToMediaLibraryPostDownload(
+                        title = baseName,
+                        downloadDir = outputDirectory.absolutePath,
+                    )
+                    .filter { it == downloadedFile.absolutePath }
+        }
+    }
+
+    fun cancelXMedia(taskId: String): Boolean =
+        xMediaCalls.remove(taskId)?.let { call ->
+            call.cancel()
+            true
+        } ?: false
+
+    private fun downloadXImage(
+        mediaUrl: String,
+        baseName: String,
+        outputDirectory: File,
+        taskId: String,
+        progressCallback: ((Float, Long, String) -> Unit)?,
+    ): File {
+        val url = mediaUrl.toHttpUrlOrNull() ?: error("The X image URL is invalid.")
+        check(url.isHttps && url.host == "pbs.twimg.com") { "The X image host is not allowed." }
+        val request =
+            Request.Builder()
+                .url(url)
+                .header("Referer", "https://x.com/")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android) HarborDownloader/2.0")
+                .build()
+        val call = xMediaClient.newCall(request)
+        xMediaCalls[taskId] = call
+        try {
+            call.execute().use { response ->
+                check(response.isSuccessful) { "X image download failed (HTTP ${response.code})." }
+                val body = response.body ?: error("X returned an empty image response.")
+                val extension = body.contentType()?.subtype?.let(::imageExtension) ?: "jpg"
+                val outputFile = File(outputDirectory, "$baseName.$extension")
+                val totalBytes = body.contentLength()
+                body.byteStream().use { input ->
+                    outputFile.outputStream().buffered().use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        var downloadedBytes = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            output.write(buffer, 0, count)
+                            downloadedBytes += count
+                            if (totalBytes > 0) {
+                                progressCallback?.invoke(
+                                    downloadedBytes * 100f / totalBytes,
+                                    downloadedBytes,
+                                    "${downloadedBytes / 1024} KB",
+                                )
+                            }
+                        }
+                        check(downloadedBytes > 0L) { "The X image response was empty." }
+                    }
+                }
+                return outputFile
+            }
+        } finally {
+            xMediaCalls.remove(taskId, call)
+        }
+    }
+
+    private fun downloadXVideo(
+        media: Task.TypeInfo.XMedia,
+        baseName: String,
+        outputDirectory: File,
+        taskId: String,
+        preferences: DownloadPreferences,
+        progressCallback: ((Float, Long, String) -> Unit)?,
+    ): File {
+        val request =
+            YoutubeDLRequest(media.mediaUrl).apply {
+                addOption("--no-playlist")
+                addOption("--no-mtime")
+                addOption("--socket-timeout", "15")
+                addOption("--add-header", "Referer:https://x.com/")
+                addOption("-o", File(outputDirectory, "$baseName.%(ext)s").absolutePath)
+                if (media.mediaKind == XMediaKind.GIF) addOption("--recode-video", "gif")
+                if (preferences.cookies) enableCookies(preferences.userAgentString)
+                if (preferences.proxy) enableProxy(preferences.proxyUrl)
+                if (preferences.forceIpv4) addOption("-4")
+            }
+        YoutubeDL.getInstance().execute(request, taskId, progressCallback)
+        return outputDirectory.listFiles()?.firstOrNull {
+            it.isFile &&
+                it.name.startsWith("$baseName.") &&
+                (media.mediaKind != XMediaKind.GIF || it.extension.equals("gif", true))
+        } ?: error("yt-dlp finished without creating the requested X media file.")
+    }
+
+    private fun Task.TypeInfo.XMedia.fileBaseName(titleOverride: String): String {
+        val defaultName = "${author.ifBlank { "X" }}-$statusId" + if (index > 1) "-$index" else ""
+        val requestedName =
+            titleOverride.ifBlank { defaultName } +
+                if (titleOverride.isNotBlank() && index > 1) "-$index" else ""
+        return requestedName
+            .replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), "_")
+            .trim('.', ' ')
+            .take(120)
+            .ifBlank { "x-$statusId" }
+    }
+
+    private fun imageExtension(subtype: String): String =
+        when (subtype.substringBefore(';').lowercase()) {
+            "jpeg",
+            "jpg" -> "jpg"
+            "png" -> "png"
+            "webp" -> "webp"
+            "gif" -> "gif"
+            else -> "jpg"
+        }
 
     private fun onFinishDownloading(
         preferences: DownloadPreferences,

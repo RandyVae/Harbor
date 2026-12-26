@@ -38,6 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
@@ -68,6 +71,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import com.junkfood.seal.R
+import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.ui.component.ClearButton
 import com.junkfood.seal.ui.component.FilledButtonWithIcon
 import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
@@ -75,6 +79,7 @@ import com.junkfood.seal.ui.component.OutlinedDismissButton
 import com.junkfood.seal.ui.component.SealDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Action
 import com.junkfood.seal.ui.theme.ErrorTonalPalettes
+import com.junkfood.seal.util.XMediaResolver
 import com.junkfood.seal.util.findURLsFromString
 
 @Composable
@@ -136,8 +141,10 @@ private fun InputUrlPageImpl(
 ) {
 
     var url by remember { mutableStateOf("") }
+    var selectedXMediaKind by remember { mutableStateOf(XMediaKind.VIDEO) }
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSavedUrlDialog by remember { mutableStateOf(false) }
+    val isXStatus = XMediaResolver.isXStatusUrl(url.trim())
 
     Column(modifier = modifier) {
         Header(
@@ -149,7 +156,7 @@ private fun InputUrlPageImpl(
             value = url,
             onValueChange = { url = it },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 32.dp),
-            label = { Text(stringResource(R.string.video_url)) },
+            label = { Text(stringResource(R.string.media_url)) },
             maxLines = 3,
             trailingIcon = {
                 if (url.isNotEmpty()) {
@@ -243,6 +250,43 @@ private fun InputUrlPageImpl(
             }
         }
 
+        if (isXStatus) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp),
+                shape = MaterialTheme.shapes.large,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                tonalElevation = 1.dp,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(
+                        text = stringResource(R.string.x_media_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(R.string.x_media_description),
+                        modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                        XMediaKind.entries.forEachIndexed { index, mediaKind ->
+                            SegmentedButton(
+                                selected = selectedXMediaKind == mediaKind,
+                                onClick = { selectedXMediaKind = mediaKind },
+                                shape =
+                                    SegmentedButtonDefaults.itemShape(
+                                        index = index,
+                                        count = XMediaKind.entries.size,
+                                    ),
+                                label = { Text(mediaKind.label()) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         Row(
             modifier =
                 Modifier.align(Alignment.End).padding(top = 24.dp).padding(horizontal = 32.dp)
@@ -255,9 +299,14 @@ private fun InputUrlPageImpl(
             )
             FilledButtonWithIcon(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
-                text = stringResource(R.string.proceed),
+                text = stringResource(if (isXStatus) R.string.download else R.string.proceed),
             ) {
-                onActionPost(Action.ProceedWithURLs(listOf(url)))
+                val normalizedUrl = url.trim()
+                if (isXStatus) {
+                    onActionPost(Action.DownloadXMedia(normalizedUrl, selectedXMediaKind))
+                } else {
+                    onActionPost(Action.ProceedWithURLs(listOf(normalizedUrl)))
+                }
             }
         }
     }
@@ -278,6 +327,16 @@ private fun InputUrlPageImpl(
         )
     }
 }
+
+@Composable
+private fun XMediaKind.label(): String =
+    stringResource(
+        when (this) {
+            XMediaKind.VIDEO -> R.string.video
+            XMediaKind.IMAGE -> R.string.images
+            XMediaKind.GIF -> R.string.gif
+        }
+    )
 
 @Composable
 private fun URLSelectionDialog(

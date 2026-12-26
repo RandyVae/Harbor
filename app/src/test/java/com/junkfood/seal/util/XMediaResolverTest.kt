@@ -1,0 +1,125 @@
+package com.junkfood.seal.util
+
+import com.junkfood.seal.download.XMediaKind
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class XMediaResolverTest {
+
+    @Test
+    fun recognizesXAndTwitterStatusLinks() {
+        assertEquals(
+            "1234567890123456789",
+            XMediaResolver.statusId("https://x.com/user/status/1234567890123456789/photo/1"),
+        )
+        assertEquals(
+            "1234567890123456789",
+            XMediaResolver.statusId("https://mobile.twitter.com/i/web/status/1234567890123456789"),
+        )
+        assertTrue(XMediaResolver.isXStatusUrl("https://m.x.com/user/status/1234567890123456789"))
+    }
+
+    @Test
+    fun rejectsNonXHostsAndNonStatusUrls() {
+        assertNull(XMediaResolver.statusId("https://example.com/user/status/1234567890123456789"))
+        assertNull(XMediaResolver.statusId("https://x.com/user/1234567890123456789"))
+        assertFalse(XMediaResolver.isXStatusUrl("not a link"))
+    }
+
+    @Test
+    fun extractsAllPhotosAndRequestsOriginalImageSize() {
+        val response =
+            """
+            {
+              "user": {"screen_name": "harbor_test"},
+              "photos": [
+                {"url": "https://pbs.twimg.com/media/one?format=jpg&name=small"},
+                {"url": "https://pbs.twimg.com/media/two?format=png&name=small"}
+              ]
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.IMAGE,
+            )
+
+        assertEquals(2, media.size)
+        assertEquals("harbor_test", media.first().author)
+        assertEquals("https://pbs.twimg.com/media/one?format=jpg&name=orig", media.first().mediaUrl)
+        assertEquals(2, media.last().index)
+    }
+
+    @Test
+    fun picksHighestBitrateVideoVariant() {
+        val response =
+            """
+            {
+              "video": {
+                "poster": "https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/cover.jpg?name=small",
+                "variants": [
+                  {"bitrate": 256000, "url": "https://video.twimg.com/clip-360.mp4"},
+                  {"bitrate": 832000, "url": "https://video.twimg.com/clip-720.mp4"}
+                ]
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.VIDEO,
+            )
+
+        assertEquals(1, media.size)
+        assertEquals("https://video.twimg.com/clip-720.mp4", media.single().mediaUrl)
+        assertEquals(
+            "https://pbs.twimg.com/ext_tw_video_thumb/123/pu/img/cover.jpg?format=jpg&name=orig",
+            media.single().thumbnailUrl,
+        )
+    }
+
+    @Test
+    fun extractsAnimatedGifAsVideoSourceForLaterConversion() {
+        val response =
+            """
+            {
+              "mediaDetails": [{
+                "type": "animated_gif",
+                "video_info": {
+                  "variants": [
+                    {"bitrate": 0, "url": "https://video.twimg.com/gif.mp4?tag=12"}
+                  ]
+                }
+              }]
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+                mediaKind = XMediaKind.GIF,
+            )
+
+        assertEquals(XMediaKind.GIF, media.single().mediaKind)
+        assertEquals("https://video.twimg.com/gif.mp4?tag=12", media.single().mediaUrl)
+    }
+
+    @Test
+    fun generatesTheSyndicationTokenUsedByYtDlp() {
+        assertEquals("3vmksnaiclg", XMediaResolver.syndicationToken("1600009362759733248"))
+    }
+}

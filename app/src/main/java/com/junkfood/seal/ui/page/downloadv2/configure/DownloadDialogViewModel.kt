@@ -5,10 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.junkfood.seal.database.objects.CommandTemplate
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
+import com.junkfood.seal.util.XMediaResolver
 import com.yausername.youtubedl_android.YoutubeDL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -70,6 +73,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             val preferences: DownloadUtil.DownloadPreferences,
         ) : Action
 
+        data class DownloadXMedia(val url: String, val mediaKind: XMediaKind) : Action
+
         data class RunCommand(
             val url: String,
             val template: CommandTemplate,
@@ -99,6 +104,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 is Action.FetchFormats -> fetchFormat(this)
                 is Action.FetchPlaylist -> fetchPlaylist(this)
                 is Action.DownloadWithPreset -> downloadWithPreset(urlList, preferences)
+                is Action.DownloadXMedia -> downloadXMedia(this)
                 is Action.RunCommand -> runCommand(url, template, preferences)
                 Action.HideSheet -> hideDialog()
                 is Action.ShowSheet -> showDialog(this)
@@ -182,6 +188,33 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         hideDialog()
     }
 
+    private fun downloadXMedia(action: Action.DownloadXMedia) {
+        val preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
+        val job =
+            viewModelScope.launch(Dispatchers.IO) {
+                try {
+                    val media = XMediaResolver.resolve(action.url, action.mediaKind)
+                    withContext(Dispatchers.Main) {
+                        media.forEach { item ->
+                            downloader.enqueue(
+                                Task(url = action.url, type = item, preferences = preferences)
+                            )
+                        }
+                        hideDialog()
+                    }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (exception: Exception) {
+                    withContext(Dispatchers.Main) {
+                        mSheetStateFlow.update {
+                            SheetState.Error(action = action, throwable = exception)
+                        }
+                    }
+                }
+            }
+        mSheetStateFlow.update { SheetState.Loading(taskKey = "XMedia:${action.url}", job = job) }
+    }
+
     private fun runCommand(
         url: String,
         template: CommandTemplate,
@@ -220,9 +253,13 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun cancel(): Boolean {
         return when (val state = sheetState) {
             is SheetState.Loading -> {
-                val res = YoutubeDL.destroyProcessById(id = state.taskKey)
+                val res =
+                    if (state.taskKey.startsWith("XMedia:")) {
+                        state.job.cancel()
+                        true
+                    } else YoutubeDL.destroyProcessById(id = state.taskKey)
                 if (res) {
-                    state.job.cancel()
+                    if (!state.taskKey.startsWith("XMedia:")) state.job.cancel()
                 }
                 return res
             }

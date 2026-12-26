@@ -31,6 +31,8 @@ import okhttp3.ResponseBody
 
 object UpdateUtil {
 
+    const val isReleaseChannelConfigured = false
+
     private const val OWNER = "JunkFood02"
     private const val REPO = "Seal"
     private const val ARM64 = "arm64-v8a"
@@ -86,6 +88,7 @@ object UpdateUtil {
         }
 
     fun checkForUpdate(context: Context = App.context): Release? {
+        if (!isReleaseChannelConfigured) return null
         val currentVersion = context.getCurrentVersion()
         val latestRelease = getLatestRelease()
         val latestVersion = latestRelease.name.toVersion()

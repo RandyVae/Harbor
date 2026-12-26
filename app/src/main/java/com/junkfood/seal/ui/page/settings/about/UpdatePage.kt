@@ -86,90 +86,101 @@ fun UpdatePage(onNavigateBack: () -> Unit) {
         },
         content = { paddings ->
             LazyColumn(modifier = Modifier.padding(paddings)) {
-                item {
-                    PreferenceSwitchWithContainer(
-                        title = stringResource(id = R.string.enable_auto_update),
-                        icon = null,
-                        isChecked = autoUpdate,
-                    ) {
-                        autoUpdate = !autoUpdate
-                        AUTO_UPDATE.updateBoolean(autoUpdate)
-                    }
-                }
-                item {
-                    PreferenceSubtitle(
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        text = stringResource(id = R.string.update_channel),
-                    )
-                }
-                item {
-                    PreferenceSingleChoiceItem(
-                        text = stringResource(id = R.string.stable_channel),
-                        selected = updateChannel == STABLE,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                    ) {
-                        updateChannel = STABLE
-                        UPDATE_CHANNEL.updateInt(updateChannel)
-                    }
-                }
-
-                item {
-                    PreferenceSingleChoiceItem(
-                        text = stringResource(id = R.string.pre_release_channel),
-                        selected = updateChannel == PRE_RELEASE,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                    ) {
-                        updateChannel = PRE_RELEASE
-                        UPDATE_CHANNEL.updateInt(updateChannel)
-                    }
-                }
-                item {
-                    var isLoading by remember { mutableStateOf(false) }
-                    Row(
-                        horizontalArrangement = Arrangement.End,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        ProgressIndicatorButton(
-                            modifier =
-                                Modifier.padding(horizontal = 24.dp)
-                                    .padding(top = 6.dp)
-                                    .padding(bottom = 12.dp),
-                            text = stringResource(id = R.string.check_for_updates),
-                            icon = Icons.Outlined.Update,
-                            isLoading = isLoading,
+                if (UpdateUtil.isReleaseChannelConfigured) {
+                    item {
+                        PreferenceSwitchWithContainer(
+                            title = stringResource(id = R.string.enable_auto_update),
+                            icon = null,
+                            isChecked = autoUpdate,
                         ) {
-                            if (!isLoading)
-                                scope.launch {
-                                    runCatching {
-                                            isLoading = true
-                                            withContext(Dispatchers.IO) {
-                                                UpdateUtil.checkForUpdate()?.let {
-                                                    release = it
-                                                    showUpdateDialog = true
-                                                }
-                                                    ?: ToastUtil.makeToastSuspend(
-                                                        context.getString(R.string.app_up_to_date)
-                                                    )
-                                            }
-                                            isLoading = false
-                                        }
-                                        .onFailure {
-                                            it.printStackTrace()
-                                            ToastUtil.makeToastSuspend(
-                                                context.getString(R.string.app_update_failed)
-                                            )
-                                            isLoading = false
-                                        }
-                                }
+                            autoUpdate = !autoUpdate
+                            AUTO_UPDATE.updateBoolean(autoUpdate)
                         }
                     }
-                    androidx.compose.material3.HorizontalDivider()
-                }
-                item {
-                    PreferenceInfo(
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                        text = stringResource(id = R.string.update_channel_desc),
-                    )
+                    item {
+                        PreferenceSubtitle(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            text = stringResource(id = R.string.update_channel),
+                        )
+                    }
+                    item {
+                        PreferenceSingleChoiceItem(
+                            text = stringResource(id = R.string.stable_channel),
+                            selected = updateChannel == STABLE,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                        ) {
+                            updateChannel = STABLE
+                            UPDATE_CHANNEL.updateInt(updateChannel)
+                        }
+                    }
+
+                    item {
+                        PreferenceSingleChoiceItem(
+                            text = stringResource(id = R.string.pre_release_channel),
+                            selected = updateChannel == PRE_RELEASE,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                        ) {
+                            updateChannel = PRE_RELEASE
+                            UPDATE_CHANNEL.updateInt(updateChannel)
+                        }
+                    }
+                    item {
+                        var isLoading by remember { mutableStateOf(false) }
+                        Row(
+                            horizontalArrangement = Arrangement.End,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            ProgressIndicatorButton(
+                                modifier =
+                                    Modifier.padding(horizontal = 24.dp)
+                                        .padding(top = 6.dp)
+                                        .padding(bottom = 12.dp),
+                                text = stringResource(id = R.string.check_for_updates),
+                                icon = Icons.Outlined.Update,
+                                isLoading = isLoading,
+                            ) {
+                                if (!isLoading)
+                                    scope.launch {
+                                        runCatching {
+                                                isLoading = true
+                                                withContext(Dispatchers.IO) {
+                                                    UpdateUtil.checkForUpdate()?.let {
+                                                        release = it
+                                                        showUpdateDialog = true
+                                                    }
+                                                        ?: ToastUtil.makeToastSuspend(
+                                                            context.getString(
+                                                                R.string.app_up_to_date
+                                                            )
+                                                        )
+                                                }
+                                                isLoading = false
+                                            }
+                                            .onFailure {
+                                                it.printStackTrace()
+                                                ToastUtil.makeToastSuspend(
+                                                    context.getString(R.string.app_update_failed)
+                                                )
+                                                isLoading = false
+                                            }
+                                    }
+                            }
+                        }
+                        androidx.compose.material3.HorizontalDivider()
+                    }
+                    item {
+                        PreferenceInfo(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            text = stringResource(id = R.string.update_channel_desc),
+                        )
+                    }
+                } else {
+                    item {
+                        PreferenceInfo(
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                            text = stringResource(id = R.string.harbor_updates_unconfigured),
+                        )
+                    }
                 }
             }
         },

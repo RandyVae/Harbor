@@ -28,6 +28,7 @@ import com.yausername.youtubedl_android.YoutubeDL
 import kotlin.collections.component1
 import kotlin.collections.component2
 import kotlin.collections.set
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -158,8 +159,11 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     }
 
     override fun enqueue(task: Task) {
-        taskStateMap +=
-            task to Task.State(Idle, null, Task.ViewState(url = task.url, title = task.url))
+        val media = task.type as? TypeInfo.XMedia
+        val viewState =
+            media?.let { Task.ViewState.fromXMedia(task, it) }
+                ?: Task.ViewState(url = task.url, title = task.url)
+        taskStateMap += task to Task.State(Idle, null, viewState)
     }
 
     override fun enqueue(task: Task, state: Task.State) {
@@ -246,6 +250,13 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
 
     private fun Task.fetchInfo() {
         check(downloadState == Idle)
+        val xMedia = type as? TypeInfo.XMedia
+        if (xMedia != null) {
+            info = null
+            viewState = Task.ViewState.fromXMedia(this, xMedia)
+            downloadState = ReadyWithInfo
+            return
+        }
         val task = this
         val taskInfo = task.type
         val playlistIndex = if (taskInfo is TypeInfo.Playlist) taskInfo.index else null
@@ -263,7 +274,11 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         viewState = Task.ViewState.fromVideoInfo(it)
                     }
                     .onFailure { throwable ->
-                        if (throwable is YoutubeDL.CanceledException) {
+                        if (
+                            throwable is YoutubeDL.CanceledException ||
+                                throwable is CancellationException ||
+                                downloadState is Canceled
+                        ) {
                             return@onFailure
                         }
                         task.downloadState = Error(throwable = throwable, action = FetchInfo)
@@ -279,35 +294,50 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     }
 
     private fun Task.download() {
-        check(downloadState == ReadyWithInfo && info != null)
+        check(downloadState == ReadyWithInfo)
+        val xMedia = type as? TypeInfo.XMedia
+        check(xMedia != null || info != null)
         if (type is TypeInfo.CustomCommand) {
             execute()
             return
         }
         scope
             .launch(Dispatchers.Default) {
-                DownloadUtil.downloadVideo(
-                        videoInfo = info,
-                        taskId = id,
-                        downloadPreferences = preferences,
-                        progressCallback = { progressPercentage, _, text ->
-                            val progress = progressPercentage / 100f
-                            when (val preState = downloadState) {
-                                is Running -> {
-                                    downloadState =
-                                        preState.copy(progress = progress, progressText = text)
-                                    NotificationUtil.notifyProgress(
-                                        notificationId = notificationId,
-                                        progress = progressPercentage.toInt(),
-                                        text = text,
-                                        title = viewState.title,
-                                        taskId = id,
-                                    )
-                                }
-                                else -> {}
+                val progressCallback: (Float, Long, String) -> Unit =
+                    { progressPercentage, _, text ->
+                        val progress = progressPercentage / 100f
+                        when (val preState = downloadState) {
+                            is Running -> {
+                                downloadState =
+                                    preState.copy(progress = progress, progressText = text)
+                                NotificationUtil.notifyProgress(
+                                    notificationId = notificationId,
+                                    progress = progressPercentage.toInt(),
+                                    text = text,
+                                    title = viewState.title,
+                                    taskId = id,
+                                )
                             }
-                        },
-                    )
+                            else -> {}
+                        }
+                    }
+                val downloadResult =
+                    if (xMedia != null) {
+                        DownloadUtil.downloadXMedia(
+                            media = xMedia,
+                            taskId = id,
+                            preferences = preferences,
+                            progressCallback = progressCallback,
+                        )
+                    } else {
+                        DownloadUtil.downloadVideo(
+                            videoInfo = info,
+                            taskId = id,
+                            downloadPreferences = preferences,
+                            progressCallback = progressCallback,
+                        )
+                    }
+                downloadResult
                     .onSuccess { pathList ->
                         downloadState = Completed(pathList.firstOrNull())
 
@@ -334,7 +364,11 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                         }
                     }
                     .onFailure { throwable ->
-                        if (throwable is YoutubeDL.CanceledException) {
+                        if (
+                            throwable is YoutubeDL.CanceledException ||
+                                throwable is CancellationException ||
+                                downloadState is Canceled
+                        ) {
                             return@onFailure
                         }
                         downloadState = Error(throwable = throwable, action = Download)
@@ -352,7 +386,9 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun Task.cancelImpl(): Boolean {
         when (val preState = downloadState) {
             is DownloadState.Cancelable -> {
-                val res = YoutubeDL.destroyProcessById(preState.taskId)
+                val res =
+                    YoutubeDL.destroyProcessById(preState.taskId) ||
+                        DownloadUtil.cancelXMedia(preState.taskId)
                 if (res) {
                     preState.job.cancel()
                     val progress = if (preState is Running) preState.progress else null
