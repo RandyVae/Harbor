@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `5eff6c72`（2026-12-26），未提交 8 个文件
+- Git：`feature/harbor-x-media` @ `c502aefc`（2026-12-26），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-26 18:31 by `sync.py`
+- 最后同步：2026-12-26 18:34 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：基于 GPL-3.0 的 Seal Android 项目构建 Harbor，改善 Material 3 界面并支持公开 X/Twitter 视频、图片和 GIF 下载。
-- 当前阶段：Harbor 2.0.0-alpha.9 ARM64 debug 包已构建；X 视频动作已改走 yt-dlp Twitter 提取器，完整单元测试通过。新源码和 APK 待推送。
-- 进行中：发布 Harbor 2.0.0-alpha.9 预览包到 `RandyVae/Harbor` 的 main 与 feature 分支。
-- 下一步：核对公开下载链接；后续继续评估图片与 GIF API 的连通性，配置 Harbor 自有发布仓库及签名后再启用正式发布更新。
-- 阻塞：X syndication 接口仍返回 HTTP 403，但 yt-dlp 2026.10.21 对一条公开 X 帖文成功解析出 3 个视频格式。验证只取元数据，没有下载媒体文件，因此实际媒体传输尚未端到端验证。
-- 最近一次更新：2026-12-26，Codex。X 视频使用 `DownloadWithPreset` 进入项目已有 yt-dlp 下载流水线，图片和 GIF 仍用自定义解析。新增路由单元测试；完整 12 项 JVM 测试通过，Alpha 9 debug APK 构建及签名校验通过。Harbor 仅推送到自己的 GitHub 仓库，不推送到 Seal 上游。
+- 当前阶段：Harbor 2.0.0-alpha.9 ARM64 debug 包和 X 视频路由修复已推送至公开仓库；完整 12 项 JVM 单测通过，APK 本地与远程哈希一致。
+- 进行中：无。
+- 下一步：后续评估原需求中的 X 图片与 GIF API 连通性；配置 Harbor 自有发布仓库及签名后再启用正式发布更新。
+- 阻塞：本次仅验证 yt-dlp 2026.10.21 对一条公开 X 帖文成功返回 3 个视频格式，未下载媒体文件；实际视频文件传输尚未端到端验证。X 图片/GIF 仍走 syndication resolver，当前环境返回 HTTP 403。
+- 最近一次更新：2026-12-26，Codex。X 视频动作改走既有 yt-dlp 下载流水线。Alpha 9 APK 公开直链返回 HTTP 200，远程与本地哈希 `ccb8be62996e310ad43d4899572b6ddd68c4f6aadd9ecad58d03f1481af37097` 相同；提交 `c502aefc` 已推送至 `RandyVae/Harbor` 的 main 与 feature 分支。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
