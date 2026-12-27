@@ -29,7 +29,7 @@ A release build requires a Harbor keystore configured through the ignored local 
 
 ## Install
 
-Download the signed ARM64 APK from the [Harbor 2.0.1 GitHub Release](https://github.com/RandyVae/Harbor/releases/tag/v2.0.1). It uses the com.harbor.downloader application ID. Older alpha preview APKs used a separate debug application ID.
+Download the signed ARM64 APK from the [Harbor 2.0.2 GitHub Release](https://github.com/RandyVae/Harbor/releases/tag/v2.0.2). It uses the com.harbor.downloader application ID. Older alpha preview APKs used a separate debug application ID.
 
 ## License and attribution
 

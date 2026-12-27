@@ -350,7 +350,15 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     }
                 downloadResult
                     .onSuccess { pathList ->
-                        downloadState = Completed(pathList.firstOrNull())
+                        val completedPath = pathList.firstOrNull()
+                        if (completedPath != null) {
+                            viewState =
+                                viewState.copy(
+                                    fileSizeApprox =
+                                        FileUtil.run { completedPath.getFileSize() }.toDouble()
+                                )
+                        }
+                        downloadState = Completed(completedPath)
 
                         val text =
                             appContext.getString(
