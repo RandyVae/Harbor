@@ -434,6 +434,7 @@
     <string name="task_added">已添加任务到队列</string>
     <string name="you_ll_find_your_downloads_here">你会在这里找到下载文件</string>
     <string name="download_hint">粘贴或分享受支持网站的链接，也可使用公开 X 帖子链接。</string>
+    <string name="auto_clipboard_hint">复制链接即可自动开始下载。</string>
     <string name="status_downloaded">已下载</string>
     <string name="all">全部</string>
     <string name="select_multiple_link">从 %1$d 个链接中选择</string>

@@ -5,6 +5,17 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.1] - 2026-12-27
+
+### Added
+
+- Monitor the clipboard while Harbor is in the foreground and automatically queue a newly copied supported link.
+- Route copied X photo permalinks through the direct image resolver and keep copied X video links playable even when audio-only was previously selected.
+
+### Changed
+
+- Refresh the download queue homepage with clearer Material 3 hierarchy, card surfaces, automatic clipboard guidance, and a more prominent download action.
+
 ## [Harbor 2.0.0] - 2026-12-26
 
 ### Added

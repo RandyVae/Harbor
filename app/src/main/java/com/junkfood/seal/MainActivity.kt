@@ -1,5 +1,7 @@
 package com.junkfood.seal
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -15,14 +17,21 @@ import com.junkfood.seal.ui.page.AppEntry
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.makeToast
 import com.junkfood.seal.util.matchUrlFromSharedText
 import com.junkfood.seal.util.setLanguage
+import com.junkfood.seal.util.sharedUrlFromText
 import kotlinx.coroutines.runBlocking
 import org.koin.androidx.viewmodel.ext.android.viewModel
 import org.koin.compose.KoinContext
 
 class MainActivity : AppCompatActivity() {
     private val dialogViewModel: DownloadDialogViewModel by viewModel()
+    private var lastClipboardText: String? = null
+    private var lastAutoDownloadedUrl: String? = null
+    private val clipboardListener = ClipboardManager.OnPrimaryClipChangedListener {
+        inspectClipboardAndAutoDownload()
+    }
 
     @OptIn(ExperimentalMaterial3WindowSizeClassApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -51,6 +60,53 @@ class MainActivity : AppCompatActivity() {
             }
         }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // Android only exposes clipboard contents to a foreground activity. Check
+        // on resume as a fallback for clipboard changes made while Harbor was paused.
+        App.clipboard.addPrimaryClipChangedListener(clipboardListener)
+        // onResume can run before the window reaches RESUMED. Post the first read
+        // so an existing link is handled once the activity is visibly foregrounded.
+        window.decorView.post { inspectClipboardAndAutoDownload() }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        // The listener is kept only while this activity is visible, avoiding
+        // background clipboard reads and Android 13 clipboard privacy noise.
+        App.clipboard.removePrimaryClipChangedListener(clipboardListener)
+    }
+
+    override fun onDestroy() {
+        App.clipboard.removePrimaryClipChangedListener(clipboardListener)
+        super.onDestroy()
+    }
+
+    private fun inspectClipboardAndAutoDownload() {
+        if (
+            isFinishing ||
+                isDestroyed ||
+                !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
+        )
+            return
+        val clip = App.clipboard.primaryClip ?: return
+        val text = clip.readText() ?: return
+        if (text == lastClipboardText) return
+        lastClipboardText = text
+        val url = sharedUrlFromText(text) ?: return
+        if (url == lastAutoDownloadedUrl) return
+        lastAutoDownloadedUrl = url
+        dialogViewModel.postAction(DownloadDialogViewModel.Action.AutoDownload(url))
+        makeToast(R.string.task_added)
+    }
+
+    private fun ClipData.readText(): String? =
+        (0 until itemCount)
+            .asSequence()
+            .mapNotNull { getItemAt(it).coerceToText(this@MainActivity)?.toString() }
+            .joinToString("\n")
+            .takeIf(String::isNotBlank)
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)

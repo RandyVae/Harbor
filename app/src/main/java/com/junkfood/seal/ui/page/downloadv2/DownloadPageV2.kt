@@ -10,9 +10,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalOverscrollFactory
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -39,11 +39,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.List
 import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -75,7 +78,6 @@ import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +94,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
@@ -121,7 +122,6 @@ import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel.Ac
 import com.junkfood.seal.ui.page.downloadv2.configure.FormatPage
 import com.junkfood.seal.ui.page.downloadv2.configure.PlaylistSelectionPage
 import com.junkfood.seal.ui.page.downloadv2.configure.PreferencesMock
-import com.junkfood.seal.ui.svg.DynamicColorImageVectors
 import com.junkfood.seal.ui.svg.drawablevectors.download
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.DownloadUtil
@@ -396,7 +396,7 @@ fun DownloadPageImplV2(
 
     Scaffold(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
-        containerColor = MaterialTheme.colorScheme.surface,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         floatingActionButton = { FABs(modifier = Modifier, downloadCallback = downloadCallback) },
     ) { windowInsetsPadding ->
         val lazyListState = rememberLazyGridState()
@@ -430,36 +430,43 @@ fun DownloadPageImplV2(
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Spacer(Modifier.height(with(LocalDensity.current) { headerOffset.toDp() }))
                     Header(onMenuOpen = onMenuOpen, modifier = Modifier.padding(horizontal = 16.dp))
-                    SelectionGroupRow(modifier = Modifier.padding(horizontal = 20.dp)) {
-                        Filter.entries.forEach { filter ->
-                            SelectionGroupItem(
-                                colors =
-                                    SelectionGroupDefaults.colors(
-                                        activeContainerColor =
-                                            LocalFixedColorRoles.current.tertiaryFixed,
-                                        activeContentColor =
-                                            LocalFixedColorRoles.current.onTertiaryFixed,
-                                    ),
-                                selected = activeFilter == filter,
-                                onClick = {
-                                    if (activeFilter == filter) {
-                                        if (visibleTasks.isNotEmpty()) {
-                                            scope.launch { lazyListState.animateScrollToItem(0) }
-                                        }
-                                        scope.launch {
-                                            val initialValue = headerOffset
-                                            AnimationState(initialValue = initialValue).animateTo(
-                                                spacerHeight
-                                            ) {
-                                                headerOffset = value
+                    Surface(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        tonalElevation = 1.dp,
+                    ) {
+                        SelectionGroupRow(modifier = Modifier.padding(4.dp)) {
+                            Filter.entries.forEach { filter ->
+                                SelectionGroupItem(
+                                    colors =
+                                        SelectionGroupDefaults.colors(
+                                            activeContainerColor =
+                                                LocalFixedColorRoles.current.primaryFixed,
+                                            activeContentColor =
+                                                LocalFixedColorRoles.current.onPrimaryFixed,
+                                        ),
+                                    selected = activeFilter == filter,
+                                    onClick = {
+                                        if (activeFilter == filter) {
+                                            if (visibleTasks.isNotEmpty()) {
+                                                scope.launch { lazyListState.animateScrollToItem(0) }
                                             }
+                                            scope.launch {
+                                                val initialValue = headerOffset
+                                                AnimationState(initialValue = initialValue).animateTo(
+                                                    spacerHeight
+                                                ) {
+                                                    headerOffset = value
+                                                }
+                                            }
+                                        } else {
+                                            activeFilter = filter
                                         }
-                                    } else {
-                                        activeFilter = filter
-                                    }
-                                },
-                            ) {
-                                Text(filter.label())
+                                    },
+                                ) {
+                                    Text(filter.label())
+                                }
                             }
                         }
                     }
@@ -483,8 +490,8 @@ fun DownloadPageImplV2(
                             if (compactHeight) PaddingValues(end = 88.dp)
                             else PaddingValues(bottom = 100.dp)
                         DownloadQueuePlaceholder(
-                            modifier =
-                                Modifier.fillMaxSize().padding(windowInsetsPadding + buttonSpace)
+                            modifier = Modifier.fillMaxSize().padding(windowInsetsPadding + buttonSpace),
+                            onDownload = downloadCallback,
                         )
                         return@AnimatedContent
                     }
@@ -622,7 +629,10 @@ fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
 @Composable
 private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit) {
 
-    Row(modifier = modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        modifier = modifier.heightIn(min = 76.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         IconButton(onClick = onMenuOpen, modifier = Modifier) {
             Icon(
                 imageVector = Icons.Outlined.Menu,
@@ -630,26 +640,55 @@ private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit)
                 modifier = Modifier,
             )
         }
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            stringResource(R.string.download_queue),
-            style =
-                MaterialTheme.typography.titleLarge.copy(
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-        )
+        Surface(
+            modifier = Modifier.size(40.dp),
+            shape = MaterialTheme.shapes.medium,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(22.dp))
+            }
+        }
+        Column(modifier = Modifier.padding(start = 12.dp)) {
+            Text(
+                stringResource(R.string.download_queue),
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
+            )
+            Text(
+                stringResource(R.string.auto_clipboard_hint),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+            )
+        }
     }
 }
 
 @Composable
 private fun HeaderExpanded(modifier: Modifier = Modifier) {
-    Row(modifier = modifier.heightIn(min = 64.dp), verticalAlignment = Alignment.CenterVertically) {
-        Spacer(modifier = Modifier.width(4.dp))
-        Text(
-            stringResource(R.string.download_queue),
-            style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium),
-        )
+    Row(modifier = modifier.heightIn(min = 76.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            modifier = Modifier.size(48.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(26.dp))
+            }
+        }
+        Column(modifier = Modifier.padding(start = 14.dp)) {
+            Text(
+                stringResource(R.string.download_queue),
+                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
+            )
+            Text(
+                stringResource(R.string.auto_clipboard_hint),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     Spacer(Modifier.height(4.dp))
 }
@@ -662,6 +701,9 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
     Column(modifier = modifier.padding(6.dp), horizontalAlignment = Alignment.End) {
         FloatingActionButton(
             onClick = downloadCallback,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            elevation = androidx.compose.material3.FloatingActionButtonDefaults.elevation(defaultElevation = 6.dp),
             content = {
                 if (expanded) {
                     Row(
@@ -686,39 +728,45 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
 
 @Composable
 @Preview
-private fun DownloadQueuePlaceholder(modifier: Modifier = Modifier) {
+private fun DownloadQueuePlaceholder(
+    modifier: Modifier = Modifier,
+    onDownload: () -> Unit = {},
+) {
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
         val short = maxHeight < 320.dp
-        val showImage = maxHeight >= 240.dp + 100.dp * LocalDensity.current.fontScale
         Surface(
-            modifier = Modifier.widthIn(max = if (short) 600.dp else 360.dp).padding(8.dp),
+            modifier = Modifier.widthIn(max = if (short) 600.dp else 420.dp).padding(16.dp),
             shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
-            tonalElevation = 1.dp,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            tonalElevation = 2.dp,
         ) {
             Column(
                 modifier =
                     Modifier.fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(if (short) 12.dp else 20.dp),
+                        .padding(if (short) 16.dp else 28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
-                if (showImage) {
-                    Image(
-                        painter =
-                            rememberVectorPainter(image = DynamicColorImageVectors.download()),
-                        contentDescription = null,
-                        modifier =
-                            Modifier.heightIn(max = 132.dp)
-                                .widthIn(max = 220.dp)
-                                .padding(bottom = 16.dp),
-                    )
+                Surface(
+                    modifier = Modifier.size(if (short) 56.dp else 72.dp),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Link,
+                            contentDescription = null,
+                            modifier = Modifier.size(if (short) 28.dp else 36.dp),
+                        )
+                    }
                 }
                 Text(
                     text = stringResource(R.string.you_ll_find_your_downloads_here),
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(top = 18.dp, start = 12.dp, end = 12.dp),
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
                     color = MaterialTheme.colorScheme.onSurface,
                     textAlign = TextAlign.Center,
                 )
@@ -729,6 +777,20 @@ private fun DownloadQueuePlaceholder(modifier: Modifier = Modifier) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                if (!short) {
+                    Button(
+                        onClick = onDownload,
+                        modifier = Modifier.padding(top = 20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
+                    ) {
+                        Icon(Icons.Outlined.FileDownload, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.download))
+                    }
+                }
             }
         }
     }
@@ -763,18 +825,28 @@ fun SubHeader(
         }
     }
 
-    Row(
+    Surface(
         modifier = modifier.padding(top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        shape = MaterialTheme.shapes.large,
+        color = containerColor,
+        tonalElevation = 1.dp,
     ) {
+      Row(
+        modifier = Modifier.padding(start = 16.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
         Text(
             text = text,
             style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            modifier = Modifier.weight(1f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         FilledIconButton(
             onClick = onToggleView,
-            colors = IconButtonDefaults.filledIconButtonColors(containerColor = containerColor),
+            colors = IconButtonDefaults.filledIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
         ) {
             Icon(
                 imageVector =
@@ -783,6 +855,7 @@ fun SubHeader(
                     stringResource(if (isGridView) R.string.show_as_list else R.string.show_as_grid),
             )
         }
+      }
     }
 }
 

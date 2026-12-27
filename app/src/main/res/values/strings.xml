@@ -430,6 +430,7 @@
     <string name="task_added">Task added to queue</string>
     <string name="you_ll_find_your_downloads_here">You\'ll find your downloads here</string>
     <string name="download_hint">Paste or share a link from a supported site, including public X posts.</string>
+    <string name="auto_clipboard_hint">Copy a link to download automatically.</string>
     <string name="status_downloaded">Downloaded</string>
     <string name="all">All</string>
     <string name="select_multiple_link">Select from %1$d links</string>
