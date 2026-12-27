@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `3566f206`（2026-12-26），未提交 12 个文件
+- Git：`feature/harbor-x-media` @ `1208a238`（2026-12-27），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-27 11:52 by `sync.py`
+- 最后同步：2026-12-27 23:11 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：基于 GPL-3.0 Seal Android 项目维护 Harbor，更新 Material 3 首页并在前台复制链接时自动入队下载。
-- 当前阶段：Harbor 2.0.1 源码已完成，Android 17 API 37.2 instrumentation 10 项全部通过，49 项 JVM 单元测试通过。正式签名 R8 ARM64 APK 已构建并在 Android 17 模拟器安装启动通过，GitHub PR / Release 尚待推送发布。
-- 进行中：准备提交 `feat/android: improve clipboard downloads and home UI`，随后通过 PR 合入 main 并发布 2.0.1。
-- 下一步：推送当前分支，等 CI 通过后合并 PR、推送 v2.0.1 标签并上传签名 APK；发布后回拉 Release asset 校验哈希和签名。
-- 阻塞与边界：release lint 成功但报告有 181 条警告和 1 条提示；Android 仪器测试在 API 37.2 模拟器通过，尚无实体设备验收。自动监听只在 Harbor 前台启用，遵从 Android 剪切板隐私限制。X 复制的 `/photo/` 链接走图片解析，根状态链接默认走 yt-dlp 视频任务。
-- 最近一次更新：2026-12-27，Codex。49 项 JVM 单测、10 项 Android 17 API 37.2 仪器测试全部通过；debug clipboard flow 已验自动入队、普通文本忽略和重复链接去重。Android 17 模拟器截图检查了新首页。2.0.1 release lint / R8 正式签名构建成功。正式 APK SHA-256 为 `a0e17021d4d416586129e22807470c17f304e516ae5dd19318defa551df4883b`，签名证书 SHA-256 为 `03aae55426d72096cd51e6814a5febda1b264d294bbe927e652c67b9b82be6b8`。
+- 当前目标：完成 Harbor 2.0.4 的 Android 17 下载首页打磨与剪贴板自动下载体验，并发布可更新的正式签名 APK。
+- 当前阶段：首页调整、剪贴板说明与反馈、任务 ID 碰撞修复已提交 `1208a238` 并推送到 `feature/harbor-x-media`；PR #2 已更新。Android 17 API 37.2 上 55 项 JVM 测试和 12 项仪器测试通过，Release lint 与 R8 构建通过，浅色/深色首页截图已更新。
+- 进行中：等待恢复已发布 Harbor 证书对应的 JKS，或用户决定改用新证书。当前 R8 APK 未签名，不会发布。
+- 下一步：恢复匹配 2.0.0 发布证书的 keystore 后签名、验签并发布；若选择新证书，先确定 applicationId 和现有安装迁移方式。
+- 阻塞与边界：当前 checkout 没有 Harbor keystore 文件，GitHub Actions signing secrets 为空。已发布 2.0.0 APK 的证书指纹为 `03aae55426d72096cd51e6814a5febda1b264d294bbe927e652c67b9b82be6b8`。同 applicationId 改用新证书会阻止现有安装直接更新。Release lint 通过但仍有 182 条警告和 2 条提示；全仓 ktfmt 检查有旧格式问题，改动文件的定向检查通过。
+- 最近一次更新：2026-12-27，Codex。代码、PR 和 Android 17 测试已完成，正式签名发布等待兼容 keystore 或用户决定。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -33,6 +33,8 @@
 - 2026-12-26：错误页遗漏 X 媒体下载动作，X 元数据请求失败时执行异常导致闪退；增加动作到错误报告 URL 的回归测试，并通过模拟器验证 HTTP 403 展示为错误而非崩溃。
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
+
+- 2026-12-27：2.0.4 通过 Android 17 测试与 R8 构建，但本地没有现有 Harbor keystore，GitHub Actions signing secrets 也为空。已发布 2.0.0 APK 有独立签名证书，因此不能用新 key 给同一 applicationId 做兼容更新，也不发布未签名包。
 
 - 2026-12-26：X 第一次分享显示主页或反复使用旧链接 → MainActivity 和 singleInstance QuickDownloadActivity 同时注册 SEND，QuickDownloadActivity 缺 onNewIntent → 只保留 QuickDownloadActivity 的 text/plain ACTION_SEND 匹配，并在复用窗口时取消旧解析、显示新链接。
 - 2026-12-26：API37 两倍字号横屏滤镜被空状态盖住、AppBar fling 无法滚动 → 测试遗漏字形放大窗口组合且 NestedScroll 先更新再计算位移 → 给当前菜单覆盖比自动截断测试，并新增 nested scroll fling 单元测试。
