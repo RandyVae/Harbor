@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feature/harbor-x-media` @ `1208a238`（2026-12-27），未提交 1 个文件
+- Git：`main` @ `153ace2b`（2026-12-27），未提交 1 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-27 23:11 by `sync.py`
+- 最后同步：2026-12-27 23:27 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：完成 Harbor 2.0.4 的 Android 17 下载首页打磨与剪贴板自动下载体验，并发布可更新的正式签名 APK。
-- 当前阶段：首页调整、剪贴板说明与反馈、任务 ID 碰撞修复已提交 `1208a238` 并推送到 `feature/harbor-x-media`；PR #2 已更新。Android 17 API 37.2 上 55 项 JVM 测试和 12 项仪器测试通过，Release lint 与 R8 构建通过，浅色/深色首页截图已更新。
-- 进行中：等待恢复已发布 Harbor 证书对应的 JKS，或用户决定改用新证书。当前 R8 APK 未签名，不会发布。
-- 下一步：恢复匹配 2.0.0 发布证书的 keystore 后签名、验签并发布；若选择新证书，先确定 applicationId 和现有安装迁移方式。
-- 阻塞与边界：当前 checkout 没有 Harbor keystore 文件，GitHub Actions signing secrets 为空。已发布 2.0.0 APK 的证书指纹为 `03aae55426d72096cd51e6814a5febda1b264d294bbe927e652c67b9b82be6b8`。同 applicationId 改用新证书会阻止现有安装直接更新。Release lint 通过但仍有 182 条警告和 2 条提示；全仓 ktfmt 检查有旧格式问题，改动文件的定向检查通过。
-- 最近一次更新：2026-12-27，Codex。代码、PR 和 Android 17 测试已完成，正式签名发布等待兼容 keystore 或用户决定。
+- 当前目标：维护 Harbor Android 17 下载器，提供稳定的 X 下载与清晰的剪贴板自动下载体验。
+- 当前阶段：Harbor 2.0.4 已经合并、打 tag 并发布到 GitHub。首页剪贴板卡片、空队列引导、状态筛选与复制链接反馈已更新；原 Harbor PKCS#12 签名密钥已恢复，本地密钥配置保持 ignored。
+- 进行中：无发布阻塞。Release asset 已从 GitHub 下载复验，SHA-256 与本地 APK 一致，证书与已发布 2.0.0 完全匹配。
+- 下一步：按用户实际安装和 X 链接反馈处理后续缺陷。
+- 阻塞与边界：55 项 JVM 测试、12 项 Android 17 API 37.2 仪器测试、Release lint、R8 构建及签名核验通过。R8 APK 未单独安装到 Android 17 模拟器，未做实体设备验收、全 yt-dlp 源穷举或改版后的动效帧分析。Release lint 有 182 条警告和 2 条提示，全仓 ktfmt 检查有既存未格式化文件，改动 Kotlin 文件的定向检查通过。
+- 最近一次更新：2026-12-27，Codex。PR #2 已合并到 main，v2.0.4 Release asset 和 checksum 文件已从 GitHub 回拉核验。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -33,6 +33,8 @@
 - 2026-12-26：错误页遗漏 X 媒体下载动作，X 元数据请求失败时执行异常导致闪退；增加动作到错误报告 URL 的回归测试，并通过模拟器验证 HTTP 403 展示为错误而非崩溃。
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
+
+- 2026-12-27：Harbor 2.0.4 发布前通过本机私有配置恢复原 PKCS#12 keystore，Keychain 密码未输出，证书指纹匹配 v2.0.0。Release asset 回拉后的哈希与本地 APK 一致。
 
 - 2026-12-27：2.0.4 通过 Android 17 测试与 R8 构建，但本地没有现有 Harbor keystore，GitHub Actions signing secrets 也为空。已发布 2.0.0 APK 有独立签名证书，因此不能用新 key 给同一 applicationId 做兼容更新，也不发布未签名包。
 
