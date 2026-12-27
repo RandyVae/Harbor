@@ -9,12 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Monitor the clipboard while Harbor is in the foreground and automatically queue a newly copied supported link.
+- Start downloads automatically when the queue gains focus or a new supported link is copied. A persistent switch disables automatic clipboard access.
+- Clean standalone X post links in the clipboard without replacing captions. Ignore sensitive clips, task copies, and repeated links.
 - Route copied X photo permalinks through the direct image resolver and keep copied X video links playable even when audio-only was previously selected.
 
 ### Changed
 
-- Refresh the download queue homepage with clearer Material 3 hierarchy, card surfaces, automatic clipboard guidance, and a more prominent download action.
+- Refresh the Material 3 queue with the Harbor dove, a single manual action, and layouts adapted for large text, short windows and dark theme.
+- Keep manual format selection active and show retry controls if automatic image resolution fails.
 
 ## [Harbor 2.0.0] - 2026-12-26
 

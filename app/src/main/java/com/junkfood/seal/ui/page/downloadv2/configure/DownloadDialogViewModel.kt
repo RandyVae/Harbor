@@ -221,11 +221,14 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     }
 
     private fun autoDownload(url: String) {
-        cancel()
+        // Clipboard events must never replace a share, a format picker, or a manual request.
+        if (sheetValueFlow.value != SheetValue.Hidden || selectionStateFlow.value != SelectionState.Idle) return
         val xMediaKind = autoClipboardXMediaKind(url)
         if (xMediaKind == XMediaKind.IMAGE) {
             // A copied X photo permalink already carries an unambiguous media kind.
             // Resolve it directly instead of asking yt-dlp to interpret the post.
+            // Show progress and let the user retry if the image resolver fails.
+            mSheetValueFlow.value = SheetValue.Expanded
             resolveAndQueueXMedia(
                 XMediaDownloadRoute.ResolveDirectMedia(url, xMediaKind),
                 DownloadUtil.DownloadPreferences.createFromPreferences(),
@@ -240,7 +243,6 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             if (XMediaResolver.isXStatusUrl(url)) preferences.copy(extractAudio = false)
             else preferences
         downloader.enqueue(Task(url = url, preferences = effectivePreferences))
-        mSheetValueFlow.update { SheetValue.Hidden }
     }
 
     private fun downloadXMedia(action: Action.DownloadXMedia) {

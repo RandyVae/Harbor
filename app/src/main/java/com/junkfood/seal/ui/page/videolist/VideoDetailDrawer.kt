@@ -31,7 +31,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
@@ -39,7 +38,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -51,6 +49,7 @@ import com.junkfood.seal.ui.component.LongTapTextButton
 import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
 import com.junkfood.seal.ui.component.SealModalBottomSheetM2
 import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.util.copyHarborText
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.ToastUtil
 
@@ -143,7 +142,6 @@ fun VideoDetailDrawerImpl(
     onOpenLink: () -> Unit = {},
     onShareFile: () -> Unit = {},
 ) {
-    val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
     val resources = LocalResources.current
     SealModalBottomSheetM2(
@@ -171,7 +169,7 @@ fun VideoDetailDrawerImpl(
             Row(modifier = Modifier.padding(vertical = 6.dp).fillMaxWidth()) {
                 LongTapTextButton(
                     onClick = {
-                        clipboardManager.setText(AnnotatedString(url))
+                        copyHarborText(url)
                         ToastUtil.makeToast(resources.getString(R.string.link_copied))
                     },
                     onClickLabel = stringResource(id = R.string.copy_link),

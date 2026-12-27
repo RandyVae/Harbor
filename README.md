@@ -5,12 +5,19 @@ Harbor is an Android media downloader derived from [Seal](https://github.com/Jun
 ## Features
 
 - Download media from sites supported by yt-dlp.
+- Copy a link, then open the download queue to start automatically. The **Auto** switch is on by default. Turn it off to use manual downloads only.
 - Choose video, photo, or GIF directly from a shared or pasted public X/Twitter post.
 - Save standalone X photos and animated GIFs to the download queue without treating them as thumbnails.
 - Download the selected X video with yt-dlp and its separate audio stream. If yt-dlp cannot resolve metadata for one unindexed public video post, Harbor can fall back to a validated direct MP4 from public post metadata.
 - Use dynamic color, dark theme, edge-to-edge windows, and adaptive Compose layouts.
 
 X video fallback and X photo/GIF support depend on X's public syndication service or public FxTwitter/VxTwitter metadata services. Private posts, account-required posts, ambiguous multi-video fallbacks, and custom video configurations outside the guarded fallback are not covered.
+
+## Clipboard downloads
+
+Copy a single HTTPS media link and open Harbor. The queue checks the clipboard only while it is focused, outside manual download dialogs. Plain text without a link, clips marked sensitive, and multiple different links are ignored. The queue skips consecutive copies of the same link.
+
+A standalone X post link is cleaned of tracking parameters and written back to the clipboard when it changes. Captions are preserved. A `/photo/1` link selects image download. For a regular post, automatic mode starts a video download. To choose images or a GIF instead, share the post to Harbor and choose the media type.
 
 ## Build
 

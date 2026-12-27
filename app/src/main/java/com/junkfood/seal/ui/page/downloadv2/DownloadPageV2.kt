@@ -11,6 +11,11 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.LocalOverscrollFactory
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,7 +51,17 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.junkfood.seal.util.AUTO_CLIPBOARD
+import com.junkfood.seal.util.ObserveClipboard
+import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,7 +94,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalDensity
@@ -88,7 +102,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -124,6 +137,7 @@ import com.junkfood.seal.ui.page.downloadv2.configure.PlaylistSelectionPage
 import com.junkfood.seal.ui.page.downloadv2.configure.PreferencesMock
 import com.junkfood.seal.ui.svg.drawablevectors.download
 import com.junkfood.seal.ui.theme.SealTheme
+import com.junkfood.seal.util.copyHarborText
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.getErrorReport
@@ -244,11 +258,28 @@ fun DownloadPageV2(
     val view = LocalView.current
     val context = LocalContext.current
     val resources = LocalResources.current
-    val clipboardManager = LocalClipboardManager.current
     val uriHandler = LocalUriHandler.current
+
+    var autoDownload by remember { mutableStateOf(AUTO_CLIPBOARD.getBoolean(default = true)) }
+    var automaticTask by remember { mutableStateOf(0) }
+    val sheetValue by dialogViewModel.sheetValueFlow.collectAsStateWithLifecycle()
+    val selectionState = dialogViewModel.selectionStateFlow.collectAsStateWithLifecycle().value
+    ObserveClipboard(
+        enabled = autoDownload && sheetValue == DownloadDialogViewModel.SheetValue.Hidden &&
+            selectionState == DownloadDialogViewModel.SelectionState.Idle
+    ) { url ->
+        automaticTask++
+        dialogViewModel.postAction(Action.AutoDownload(url))
+    }
 
     DownloadPageImplV2(
         modifier = modifier,
+        autoDownload = autoDownload,
+        automaticTask = automaticTask,
+        onAutoDownloadChange = {
+            AUTO_CLIPBOARD.updateBoolean(it)
+            autoDownload = it
+        },
         taskDownloadStateMap = downloader.getTaskStateMap(),
         downloadCallback = {
             view.slightHapticFeedback()
@@ -262,13 +293,11 @@ fun DownloadPageV2(
             UiAction.Delete -> downloader.remove(task)
             UiAction.Resume -> downloader.restart(task)
             is UiAction.CopyErrorReport -> {
-                clipboardManager.setText(
-                    AnnotatedString(getErrorReport(action.throwable, task.url))
-                )
+                copyHarborText(getErrorReport(action.throwable, task.url))
                 context.makeToast(R.string.error_copied)
             }
             UiAction.CopyVideoURL -> {
-                clipboardManager.setText(AnnotatedString(task.url))
+                copyHarborText(task.url)
                 context.makeToast(R.string.link_copied)
             }
             is UiAction.OpenFile -> {
@@ -294,10 +323,7 @@ fun DownloadPageV2(
     var preferences by remember {
         mutableStateOf(DownloadUtil.DownloadPreferences.createFromPreferences())
     }
-    val sheetValue by dialogViewModel.sheetValueFlow.collectAsStateWithLifecycle()
     val state by dialogViewModel.sheetStateFlow.collectAsStateWithLifecycle()
-
-    val selectionState = dialogViewModel.selectionStateFlow.collectAsStateWithLifecycle().value
 
     var showDialog by remember { mutableStateOf(false) }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -355,7 +381,7 @@ private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
     )
 }
 
-private const val HeaderSpacingDp = 28
+private const val HeaderSpacingDp = 14
 
 // Reopening even the same task needs its own sheet and dismissal coroutine.
 private class ActionSheetRequest(val task: Task)
@@ -365,11 +391,14 @@ private class ActionSheetRequest(val task: Task)
 fun DownloadPageImplV2(
     modifier: Modifier = Modifier,
     taskDownloadStateMap: SnapshotStateMap<Task, Task.State>,
+    autoDownload: Boolean = true,
+    automaticTask: Int = 0,
+    onAutoDownloadChange: (Boolean) -> Unit = {},
     downloadCallback: () -> Unit = {},
     onMenuOpen: (() -> Unit) = {},
     onActionPost: (Task, UiAction) -> Unit,
 ) {
-    var activeFilter by rememberSaveable { mutableStateOf(Filter.All) }
+    var activeFilter by rememberSaveable(automaticTask) { mutableStateOf(Filter.All) }
     // Queue structure and counts stay stable as the active rows report progress.
     val visibleTasks by
         remember(taskDownloadStateMap, activeFilter) {
@@ -385,6 +414,8 @@ fun DownloadPageImplV2(
         }
     val scope = rememberCoroutineScope()
     val compactHeight = LocalWindowHeightState.current == WindowHeightSizeClass.Compact
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    val showFab = visibleTasks.isNotEmpty() || compactHeight
 
     var selectedSheet by remember { mutableStateOf<ActionSheetRequest?>(null) }
     val view = LocalView.current
@@ -397,13 +428,13 @@ fun DownloadPageImplV2(
     Scaffold(
         modifier = modifier.fillMaxSize().statusBarsPadding(),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        floatingActionButton = { FABs(modifier = Modifier, downloadCallback = downloadCallback) },
+        floatingActionButton = { if (showFab) FABs(downloadCallback = downloadCallback) },
     ) { windowInsetsPadding ->
         val lazyListState = rememberLazyGridState()
         val windowWidthSizeClass = LocalWindowWidthState.current
         val spacerHeight =
             with(LocalDensity.current) {
-                if (windowWidthSizeClass != WindowWidthSizeClass.Compact) 0f
+                if (windowWidthSizeClass != WindowWidthSizeClass.Compact || largeText) 0f
                 else HeaderSpacingDp.dp.toPx()
             }
         var headerOffset by remember(spacerHeight) { mutableFloatStateOf(spacerHeight) }
@@ -427,11 +458,15 @@ fun DownloadPageImplV2(
                     )
         ) {
             CompositionLocalProvider(LocalOverscrollFactory provides null) {
-                Column(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth()
+                        .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                ) {
                     Spacer(Modifier.height(with(LocalDensity.current) { headerOffset.toDp() }))
-                    Header(onMenuOpen = onMenuOpen, modifier = Modifier.padding(horizontal = 16.dp))
+                    Header(autoDownload, onAutoDownloadChange, onMenuOpen)
                     Surface(
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        modifier = Modifier.padding(horizontal = if (largeText) 8.dp else 16.dp)
+                            .align(Alignment.CenterHorizontally),
                         shape = MaterialTheme.shapes.large,
                         color = MaterialTheme.colorScheme.surfaceContainer,
                         tonalElevation = 1.dp,
@@ -439,6 +474,10 @@ fun DownloadPageImplV2(
                         SelectionGroupRow(modifier = Modifier.padding(4.dp)) {
                             Filter.entries.forEach { filter ->
                                 SelectionGroupItem(
+                                    contentPadding = PaddingValues(
+                                        horizontal = if (largeText) 6.dp else 16.dp,
+                                        vertical = 8.dp,
+                                    ),
                                     colors =
                                         SelectionGroupDefaults.colors(
                                             activeContainerColor =
@@ -488,9 +527,11 @@ fun DownloadPageImplV2(
                         // Keep the empty state below the filters and clear of the floating button.
                         val buttonSpace =
                             if (compactHeight) PaddingValues(end = 88.dp)
-                            else PaddingValues(bottom = 100.dp)
+                            else PaddingValues(bottom = if (largeText) 0.dp else 24.dp)
                         DownloadQueuePlaceholder(
                             modifier = Modifier.fillMaxSize().padding(windowInsetsPadding + buttonSpace),
+                            autoDownload = autoDownload,
+                            showButton = !showFab,
                             onDownload = downloadCallback,
                         )
                         return@AnimatedContent
@@ -614,83 +655,45 @@ private fun rememberQueueState(
         .value
 
 @Composable
-fun Header(modifier: Modifier = Modifier, onMenuOpen: () -> Unit = {}) {
-    val windowWidthSizeClass = LocalWindowWidthState.current
-    when (windowWidthSizeClass) {
-        WindowWidthSizeClass.Expanded -> {
-            HeaderExpanded(modifier = modifier)
-        }
-        else -> {
-            HeaderCompact(modifier = modifier, onMenuOpen = onMenuOpen)
-        }
-    }
-}
-
-@Composable
-private fun HeaderCompact(modifier: Modifier = Modifier, onMenuOpen: () -> Unit) {
-
+private fun Header(
+    autoDownload: Boolean,
+    onAutoDownloadChange: (Boolean) -> Unit,
+    onMenuOpen: () -> Unit,
+) {
+    val expanded = LocalWindowWidthState.current == WindowWidthSizeClass.Expanded
+    val compact = LocalWindowHeightState.current == WindowHeightSizeClass.Compact
+    val largeText = LocalDensity.current.fontScale > 1.3f
+    val toggleLabel = stringResource(R.string.auto_clipboard_label)
     Row(
-        modifier = modifier.heightIn(min = 76.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = if (expanded) 24.dp else 4.dp, end = 20.dp)
+            .heightIn(min = if (compact) 56.dp else 76.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onMenuOpen, modifier = Modifier) {
-            Icon(
-                imageVector = Icons.Outlined.Menu,
-                contentDescription = stringResource(R.string.show_navigation_drawer),
-                modifier = Modifier,
-            )
-        }
-        Surface(
-            modifier = Modifier.size(40.dp),
-            shape = MaterialTheme.shapes.medium,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(22.dp))
+        if (!expanded) {
+            IconButton(onClick = onMenuOpen) {
+                Icon(Icons.Outlined.Menu, stringResource(R.string.show_navigation_drawer))
             }
         }
-        Column(modifier = Modifier.padding(start = 12.dp)) {
+        Text(
+            stringResource(R.string.download_queue),
+            modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+            style = if (largeText) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        if (!largeText) {
             Text(
-                stringResource(R.string.download_queue),
-                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-            )
-            Text(
-                stringResource(R.string.auto_clipboard_hint),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
-        }
-    }
-}
-
-@Composable
-private fun HeaderExpanded(modifier: Modifier = Modifier) {
-    Row(modifier = modifier.heightIn(min = 76.dp), verticalAlignment = Alignment.CenterVertically) {
-        Surface(
-            modifier = Modifier.size(48.dp),
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Outlined.FileDownload, contentDescription = null, modifier = Modifier.size(26.dp))
-            }
-        }
-        Column(modifier = Modifier.padding(start = 14.dp)) {
-            Text(
-                stringResource(R.string.download_queue),
-                style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
-            )
-            Text(
-                stringResource(R.string.auto_clipboard_hint),
-                style = MaterialTheme.typography.bodyMedium,
+                stringResource(R.string.auto_clipboard_short),
+                modifier = Modifier.padding(end = 8.dp),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        Switch(
+            checked = autoDownload,
+            onCheckedChange = onAutoDownloadChange,
+            modifier = Modifier.semantics { contentDescription = toggleLabel },
+        )
     }
-    Spacer(Modifier.height(4.dp))
 }
 
 @Composable
@@ -730,66 +733,62 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
 @Preview
 private fun DownloadQueuePlaceholder(
     modifier: Modifier = Modifier,
+    autoDownload: Boolean = true,
+    showButton: Boolean = true,
     onDownload: () -> Unit = {},
 ) {
     BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
-        val short = maxHeight < 320.dp
-        Surface(
-            modifier = Modifier.widthIn(max = if (short) 600.dp else 420.dp).padding(16.dp),
-            shape = MaterialTheme.shapes.extraLarge,
-            color = MaterialTheme.colorScheme.surfaceContainer,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            tonalElevation = 2.dp,
+        val short = maxHeight < 360.dp || LocalDensity.current.fontScale > 1.5f
+        val colors = MaterialTheme.colorScheme
+        Column(
+            modifier = Modifier.widthIn(max = 470.dp).fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (short) 16.dp else 32.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column(
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(if (short) 16.dp else 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Surface(
-                    modifier = Modifier.size(if (short) 56.dp else 72.dp),
-                    shape = MaterialTheme.shapes.extraLarge,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Outlined.Link,
-                            contentDescription = null,
-                            modifier = Modifier.size(if (short) 28.dp else 36.dp),
-                        )
+            if (!short) {
+                Box(modifier = Modifier.size(164.dp, 144.dp), contentAlignment = Alignment.Center) {
+                    Surface(
+                        modifier = Modifier.size(136.dp),
+                        shape = RoundedCornerShape(42.dp, 68.dp, 42.dp, 68.dp),
+                        color = colors.primaryContainer,
+                        contentColor = colors.onPrimaryContainer,
+                    ) {
+                        Icon(painterResource(R.mipmap.ic_launcher_monochrome), contentDescription = null)
+                    }
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-4).dp, y = (-4).dp).size(48.dp),
+                        shape = CircleShape,
+                        color = colors.tertiaryContainer,
+                        contentColor = colors.onTertiaryContainer,
+                    ) {
+                        Icon(Icons.Outlined.Link, contentDescription = null, modifier = Modifier.padding(12.dp))
                     }
                 }
-                Text(
-                    text = stringResource(R.string.you_ll_find_your_downloads_here),
-                    modifier = Modifier.padding(top = 18.dp, start = 12.dp, end = 12.dp),
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface,
-                    textAlign = TextAlign.Center,
-                )
-                Text(
-                    text = stringResource(R.string.download_hint),
-                    modifier = Modifier.padding(top = 6.dp).padding(horizontal = 12.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-                if (!short) {
-                    Button(
-                        onClick = onDownload,
-                        modifier = Modifier.padding(top = 20.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ),
-                    ) {
-                        Icon(Icons.Outlined.FileDownload, contentDescription = null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.download))
-                    }
+                Spacer(Modifier.height(24.dp))
+            }
+            Text(
+                text = stringResource(R.string.you_ll_find_your_downloads_here),
+                style = if (short) MaterialTheme.typography.titleMedium else MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.onSurface,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(if (autoDownload) R.string.download_hint else R.string.clipboard_off_hint),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            if (showButton) {
+                Button(
+                    onClick = onDownload,
+                    modifier = Modifier.padding(top = if (short) 12.dp else 24.dp).heightIn(min = 52.dp),
+                ) {
+                    Icon(Icons.Outlined.Link, contentDescription = null)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.add_link_manually))
                 }
             }
         }
