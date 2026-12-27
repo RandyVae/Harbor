@@ -1,12 +1,12 @@
 package com.junkfood.seal
 
 import android.content.BroadcastReceiver
-import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.junkfood.seal.App.Companion.context
 import com.junkfood.seal.download.DownloaderV2
+import com.junkfood.seal.util.copyHarborText
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.ToastUtil
 import com.yausername.youtubedl_android.YoutubeDL
@@ -62,7 +62,7 @@ class NotificationActionReceiver : BroadcastReceiver(), KoinComponent {
     }
 
     private fun copyErrorReport(error: String, notificationId: Int) {
-        App.clipboard.setPrimaryClip(ClipData.newPlainText(null, error))
+        copyHarborText(error)
         context.let { ToastUtil.makeToastSuspend(it.getString(R.string.error_copied)) }
         NotificationUtil.cancelNotification(notificationId)
     }

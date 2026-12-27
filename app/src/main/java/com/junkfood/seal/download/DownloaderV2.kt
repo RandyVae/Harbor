@@ -128,6 +128,8 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
     private fun enqueueFromBackup() {
         val taskList =
             PreferenceUtil.decodeTaskListBackup()
+                // Re-key saved X media tasks because their previous 32-bit URL hash could collide.
+                .mapKeys { (task, _) -> task.withStableId() }
                 .filter { it.value.downloadState !is Completed }
                 .mapValues { (_, state) ->
                     val preState = state.downloadState
@@ -350,7 +352,15 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                     }
                 downloadResult
                     .onSuccess { pathList ->
-                        downloadState = Completed(pathList.firstOrNull())
+                        val completedPath = pathList.firstOrNull()
+                        if (completedPath != null) {
+                            viewState =
+                                viewState.copy(
+                                    fileSizeApprox =
+                                        FileUtil.run { completedPath.getFileSize() }.toDouble()
+                                )
+                        }
+                        downloadState = Completed(completedPath)
 
                         val text =
                             appContext.getString(
