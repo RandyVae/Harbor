@@ -50,7 +50,7 @@ android {
         applicationId = "com.harbor.downloader"
         minSdk = 24
         targetSdk = 37
-        versionCode = 200_020_400
+        versionCode = 200_030_400
         check(versionCode == currentVersionCode)
 
         versionName = baseVersionName

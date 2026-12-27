@@ -8,6 +8,7 @@ import com.junkfood.seal.util.Format
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.toHttpsUrl
 import kotlin.math.roundToInt
+import java.security.MessageDigest
 import kotlinx.coroutines.Job
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
@@ -23,9 +24,16 @@ private val TypeInfo.id: String
     get() =
         when (this) {
             is TypeInfo.CustomCommand -> "${template.id}_${template.name}"
-            is TypeInfo.XMedia -> "x_${mediaKind.name}_${mediaUrl.hashCode()}_$index"
+            is TypeInfo.XMedia -> "x_${mediaKind.name}_${mediaUrl.stableHash()}_$index"
             is TypeInfo.Playlist -> "$index"
             TypeInfo.URL -> ""
+        }
+
+private fun String.stableHash(): String =
+    MessageDigest.getInstance("SHA-256")
+        .digest(toByteArray(Charsets.UTF_8))
+        .joinToString("") { byte ->
+            (byte.toInt() and 0xff).toString(16).padStart(2, '0')
         }
 
 private fun makeId(
@@ -33,6 +41,8 @@ private fun makeId(
     type: TypeInfo,
     preferences: DownloadUtil.DownloadPreferences,
 ): String = "${url}_${type.id}_${preferences.hashCode()}"
+
+internal fun Task.withStableId(): Task = copy(id = makeId(url, type, preferences))
 
 @Serializable
 data class Task(
