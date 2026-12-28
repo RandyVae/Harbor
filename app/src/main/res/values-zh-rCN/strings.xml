@@ -2,7 +2,7 @@
 <resources>
     <string name="media_url">媒体链接</string>
     <string name="x_media_title">X 媒体下载</string>
-    <string name="x_media_description">选择从此公开帖子下载视频、图片或 GIF 动图。</string>
+    <string name="x_media_description">自动识别图片、视频和 GIF，也可以只下载指定类型。</string>
     <string name="images">图片</string>
     <string name="gif">GIF 动图</string>
     <string name="video_url">视频链接</string>

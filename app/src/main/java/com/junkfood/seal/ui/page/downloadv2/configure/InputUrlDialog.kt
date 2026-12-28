@@ -149,7 +149,7 @@ private fun InputUrlPageImpl(
 ) {
 
     var url by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
-    var selectedXMediaKind by rememberSaveable(initialUrl) { mutableStateOf(XMediaKind.VIDEO) }
+    var selectedXMediaKind by rememberSaveable(url) { mutableStateOf<XMediaKind?>(null) }
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSavedUrlDialog by remember { mutableStateOf(false) }
     val xPostUrl = remember(url) { xPostUrlFromText(url.trim()) }
@@ -278,6 +278,11 @@ private fun InputUrlPageImpl(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    androidx.compose.material3.FilterChip(
+                        selected = selectedXMediaKind == null,
+                        onClick = { selectedXMediaKind = null },
+                        label = { Text(stringResource(R.string.auto)) },
+                    )
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                         XMediaKind.entries.forEachIndexed { index, mediaKind ->
                             SegmentedButton(
@@ -312,9 +317,9 @@ private fun InputUrlPageImpl(
             ) {
                 val normalizedUrl = xPostUrl ?: url.trim()
                 if (isXStatus) {
-                    onActionPost(Action.DownloadXMedia(normalizedUrl, selectedXMediaKind))
+                    onActionPost(mediaInputAction(normalizedUrl, selectedXMediaKind))
                 } else {
-                    onActionPost(Action.ProceedWithURLs(listOf(normalizedUrl)))
+                    onActionPost(mediaInputAction(normalizedUrl, null))
                 }
             }
         }

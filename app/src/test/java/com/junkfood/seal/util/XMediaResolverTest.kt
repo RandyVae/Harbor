@@ -348,4 +348,15 @@ class XMediaResolverTest {
     fun generatesTheSyndicationTokenUsedByYtDlp() {
         assertEquals("3vmksnaiclg", XMediaResolver.syndicationToken("1600009362759733248"))
     }
+
+    @Test
+    fun sameAnimatedClipInBothFieldsQueuesOnlyOneGif() {
+        val body =
+            """{"tweet":{"media":{"videos":[{"type":"gif","url":"https://video.twimg.com/tweet_video/loop.mp4"}],"all":[{"type":"gif","url":"https://video.twimg.com/tweet_video/loop.mp4"}]}}}"""
+        val media = XMediaResolver.parseAllMedia("https://x.com/demo/status/42", "42", body)
+        org.junit.Assert.assertEquals(
+            listOf(com.junkfood.seal.download.XMediaKind.GIF),
+            media.map { it.mediaKind },
+        )
+    }
 }

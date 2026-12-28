@@ -68,13 +68,18 @@ object XMediaResolver {
         statusUrl: String,
         statusId: String,
         body: String,
-    ): List<Task.TypeInfo.XMedia> =
-        XMediaKind.entries
-            .flatMap { kind ->
-                runCatching { parseMedia(statusUrl, statusId, body, kind) }
-                    .getOrDefault(emptyList())
-            }
-            .distinctBy { it.mediaKind to it.mediaUrl }
+    ): List<Task.TypeInfo.XMedia> {
+        val items =
+            XMediaKind.entries
+                .flatMap { kind ->
+                    runCatching { parseMedia(statusUrl, statusId, body, kind) }
+                        .getOrDefault(emptyList())
+                }
+                .distinctBy { it.mediaKind to it.mediaUrl }
+        // Some sources repeat animated MP4s in the video list and the GIF list.
+        val gifs = items.filter { it.mediaKind == XMediaKind.GIF }.map { it.mediaUrl }.toSet()
+        return items.filterNot { it.mediaKind == XMediaKind.VIDEO && it.mediaUrl in gifs }
+    }
 
     private fun mediaRequests(statusId: String, mediaKind: XMediaKind): List<Pair<String, String>> {
         val syndicationUrl =
@@ -145,11 +150,13 @@ object XMediaResolver {
         val items =
             when (mediaKind) {
                 XMediaKind.IMAGE -> media["photos"].asArray().orEmpty()
-                XMediaKind.VIDEO -> media["videos"].asArray().orEmpty()
-                XMediaKind.GIF ->
-                    media["all"].asArray().orEmpty().filter { item ->
-                        item.jsonObjectOrNull()?.mediaType() in GIF_TYPES
+                XMediaKind.VIDEO ->
+                    media["videos"].asArray().orEmpty().filterNot {
+                        it.jsonObjectOrNull()?.mediaType() in GIF_TYPES
                     }
+                XMediaKind.GIF ->
+                    (media["all"].asArray().orEmpty() + media["videos"].asArray().orEmpty())
+                        .filter { item -> item.jsonObjectOrNull()?.mediaType() in GIF_TYPES }
             }
         return items.mapNotNull { element ->
             val item = element.jsonObjectOrNull() ?: return@mapNotNull null
@@ -276,7 +283,7 @@ object XMediaResolver {
         }
         mediaDetails().forEach { detail ->
             val type = detail.mediaType()
-            val isGif = type == "animated_gif" || type == "animatedgif"
+            val isGif = type in GIF_TYPES
             if ((includeGif && isGif) || (!includeGif && type == "video")) {
                 detail["video_info"]?.bestVideoVariant()?.let(results::add)
             }

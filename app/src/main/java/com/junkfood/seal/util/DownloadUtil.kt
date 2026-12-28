@@ -1128,32 +1128,6 @@ object DownloadUtil {
         }
     }
 
-    private fun isPublicMediaHost(host: String): Boolean {
-        val normalized = host.lowercase().trimEnd('.')
-        if (
-            normalized.isBlank() ||
-                normalized == "localhost" ||
-                normalized.endsWith(".localhost") ||
-                normalized.endsWith(".local") ||
-                normalized.endsWith(".internal")
-        )
-            return false
-        val isAddressLiteral =
-            normalized.startsWith("[") ||
-                normalized.contains(':') ||
-                (normalized.any(Char::isDigit) && normalized.all { it.isDigit() || it == '.' })
-        if (!isAddressLiteral) return true
-        return runCatching {
-                val address =
-                    java.net.InetAddress.getByName(normalized.removePrefix("[").removeSuffix("]"))
-                !address.isAnyLocalAddress &&
-                    !address.isLoopbackAddress &&
-                    !address.isLinkLocalAddress &&
-                    !address.isSiteLocalAddress
-            }
-            .getOrDefault(false)
-    }
-
     private fun downloadXVideo(
         media: Task.TypeInfo.XMedia,
         baseName: String,
@@ -1172,7 +1146,7 @@ object DownloadUtil {
                 addOption("--no-playlist")
                 addOption("--no-mtime")
                 addOption("--socket-timeout", "15")
-                addOption("--add-header", "Referer:https://x.com/")
+                if (!media.isDirectMedia) addOption("--add-header", "Referer:https://x.com/")
                 addOption("-o", File(outputDirectory, "$baseName.%(ext)s").absolutePath)
                 if (media.mediaKind == XMediaKind.GIF) addOption("--recode-video", "gif")
                 if (preferences.cookies) enableCookies(preferences.userAgentString)
@@ -1186,7 +1160,9 @@ object DownloadUtil {
                 it.nameWithoutExtension == baseName &&
                 when (media.mediaKind) {
                     XMediaKind.GIF -> it.extension.equals("gif", true)
-                    else -> it.extension.lowercase() in setOf("mp4", "webm", "mkv", "mov")
+                    else ->
+                        it.extension.lowercase() in
+                            setOf("mp4", "webm", "mkv", "mov", "avi", "m4v", "3gp", "mpeg", "mpg")
                 }
         } ?: error("yt-dlp finished without creating the requested X media file.")
     }
@@ -1406,4 +1382,30 @@ object DownloadUtil {
             return res
         }
     }
+}
+
+internal fun isPublicMediaHost(host: String): Boolean {
+    val normalized = host.lowercase().trimEnd('.')
+    if (
+        normalized.isBlank() ||
+            normalized == "localhost" ||
+            normalized.endsWith(".localhost") ||
+            normalized.endsWith(".local") ||
+            normalized.endsWith(".internal")
+    )
+        return false
+    val isAddressLiteral =
+        normalized.startsWith("[") ||
+            normalized.contains(':') ||
+            (normalized.any(Char::isDigit) && normalized.all { it.isDigit() || it == '.' })
+    if (!isAddressLiteral) return true
+    return runCatching {
+            val address =
+                java.net.InetAddress.getByName(normalized.removePrefix("[").removeSuffix("]"))
+            !address.isAnyLocalAddress &&
+                !address.isLoopbackAddress &&
+                !address.isLinkLocalAddress &&
+                !address.isSiteLocalAddress
+        }
+        .getOrDefault(false)
 }

@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Remove the legacy sponsor entry from the navigation drawer and let system back gestures dismiss the open drawer.
 - Detect direct image, GIF, and video links from URL paths and response MIME types before starting an automatic clipboard download.
-- Inspect X post media metadata during automatic downloads so photos and animated GIFs use their matching download paths.
+- Inspect X post media metadata on share, paste and clipboard downloads so photos and animated GIFs use their matching download paths.
+- Show a separate GIF count and avoid duplicate video tasks for GIF attachments.
 - Ignore late download callbacks after a task has been removed from the queue.
 
 ## [Harbor 2.0.4] - 2026-12-27

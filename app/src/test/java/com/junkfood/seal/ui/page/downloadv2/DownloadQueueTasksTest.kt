@@ -49,10 +49,7 @@ class DownloadQueueTasksTest {
                 second to state(Running(Job(), second.id, 0.2f)),
             )
 
-        assertEquals(
-            visibleQueueTasks(initial, Filter.All),
-            visibleQueueTasks(updated, Filter.All),
-        )
+        assertEquals(visibleQueueTasks(initial, Filter.All), visibleQueueTasks(updated, Filter.All))
     }
 
     @Test
@@ -70,7 +67,7 @@ class DownloadQueueTasksTest {
             )
 
         assertEquals(
-            QueueMediaCounts(video = 2, audio = 1, image = 1),
+            QueueMediaCounts(video = 1, audio = 1, image = 1, gif = 1),
             queueMediaCounts(states.keys.toList(), states),
         )
     }
@@ -85,11 +82,7 @@ class DownloadQueueTasksTest {
     }
 
     private fun task(name: String) =
-        Task(
-            url = "https://example.com/$name",
-            preferences = preferences,
-            id = name,
-        )
+        Task(url = "https://example.com/$name", preferences = preferences, id = name)
 
     private fun state(
         downloadState: Task.DownloadState,

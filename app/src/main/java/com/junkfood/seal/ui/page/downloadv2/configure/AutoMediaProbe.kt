@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
 import com.junkfood.seal.download.XMediaKind
+import com.junkfood.seal.util.isPublicMediaHost
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,56 +20,30 @@ private val autoMediaProbeClient =
         .readTimeout(5, TimeUnit.SECONDS)
         .build()
 
-/** Checks a recognizable URL first, then asks the origin for its response media type. */
+/** Prefer successful response metadata over misleading URL suffixes. */
 internal suspend fun detectAutoMedia(url: String): AutoMediaDetection? =
     withContext(Dispatchers.IO) {
-        val knownDetection = autoMediaDetection(url)
-        if (knownDetection != null) return@withContext knownDetection
-
         val parsed = url.toHttpUrlOrNull() ?: return@withContext null
         if (!parsed.isHttps || parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) {
             return@withContext null
         }
-        if (!isProbeHostAllowed(parsed.host)) return@withContext null
+        if (!isPublicMediaHost(parsed.host)) return@withContext null
 
-        val contentType = responseContentType(url) ?: return@withContext null
+        val contentType = responseContentType(url)
         autoMediaDetection(url, contentType)
     }
 
 internal fun autoMediaDetection(url: String, contentType: String? = null): AutoMediaDetection? {
     val kind = autoMediaKind(url, contentType) ?: return null
-    return detection(url, kind)
+    return detection(url, kind, contentType)
 }
 
-private fun isProbeHostAllowed(host: String): Boolean {
-    val normalized = host.lowercase().trimEnd('.')
-    if (
-        normalized == "localhost" ||
-            normalized.endsWith(".localhost") ||
-            normalized.endsWith(".local") ||
-            normalized.endsWith(".internal")
-    )
-        return false
-    val isAddressLiteral =
-        normalized.startsWith("[") ||
-            normalized.contains(':') ||
-            (normalized.any(Char::isDigit) && normalized.all { it.isDigit() || it == '.' })
-    if (!isAddressLiteral) return true
-    return runCatching {
-            val address =
-                java.net.InetAddress.getByName(normalized.removePrefix("[").removeSuffix("]"))
-            !address.isAnyLocalAddress &&
-                !address.isLoopbackAddress &&
-                !address.isLinkLocalAddress &&
-                !address.isSiteLocalAddress
-        }
-        .getOrDefault(false)
-}
-
-private fun detection(url: String, kind: XMediaKind): AutoMediaDetection {
+private fun detection(url: String, kind: XMediaKind, contentType: String?): AutoMediaDetection {
     val parsed = requireNotNull(url.toHttpUrlOrNull())
     val animatedGifVideo =
         parsed.host == "video.twimg.com" &&
+            parsed.port == 443 &&
+            contentType?.startsWith("image/", ignoreCase = true) != true &&
             parsed.pathSegments.firstOrNull() == "tweet_video" &&
             parsed.pathSegments.lastOrNull()?.endsWith(".mp4", ignoreCase = true) == true
     val isDirectMedia =
@@ -90,7 +65,7 @@ private fun responseContentType(url: String): String? {
                     !type.substringBefore(';').equals("application/octet-stream", ignoreCase = true)
             )
                 return type
-            if (response.code !in setOf(405, 501) && !type.isNullOrBlank()) return type
+            if (response.isRedirect) return null
         }
     }
 
@@ -103,7 +78,7 @@ private fun responseContentType(url: String): String? {
             .build()
     return runCatching {
             autoMediaProbeClient.newCall(rangedGet).execute().use { response ->
-                response.body.contentType()?.toString()
+                if (response.isSuccessful) response.body.contentType()?.toString() else null
             }
         }
         .getOrNull()

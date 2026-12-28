@@ -2,7 +2,7 @@
     <string name="app_name" translatable="false">Harbor</string>
     <string name="media_url">Media URL</string>
     <string name="x_media_title">X media</string>
-    <string name="x_media_description">Choose videos, photos, or GIFs from this public post.</string>
+    <string name="x_media_description">Auto detects photos, videos and GIFs. You can also choose one type.</string>
     <string name="images">Images</string>
     <string name="gif">GIF</string>
     <string name="video_directory">Video folder</string>

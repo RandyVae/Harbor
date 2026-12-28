@@ -38,13 +38,24 @@ internal sealed interface XMediaDownloadRoute {
 
 /** Selects a deterministic media path for an X permalink copied from a browser. */
 internal fun autoClipboardXMediaKind(url: String): XMediaKind? =
-    when {
-        url.contains("/photo/", ignoreCase = true) && XMediaResolver.isXStatusUrl(url) ->
-            XMediaKind.IMAGE
-        url.contains("/video/", ignoreCase = true) && XMediaResolver.isXStatusUrl(url) ->
-            XMediaKind.VIDEO
-        else -> null
-    }
+    if (!XMediaResolver.isXStatusUrl(url)) null
+    else
+        when (
+            url.toHttpUrlOrNull()
+                ?.pathSegments
+                ?.dropLastWhile { it.isEmpty() }
+                ?.takeLast(2)
+                ?.firstOrNull()
+        ) {
+            "photo" -> XMediaKind.IMAGE
+            "video" -> XMediaKind.VIDEO
+            else -> null
+        }
+
+internal fun mediaInputAction(url: String, choice: XMediaKind?): DownloadDialogViewModel.Action =
+    if (choice != null && XMediaResolver.isXStatusUrl(url))
+        DownloadDialogViewModel.Action.DownloadXMedia(url, choice)
+    else DownloadDialogViewModel.Action.DetectMedia(url)
 
 internal fun xMediaDownloadRoute(action: DownloadDialogViewModel.Action.DownloadXMedia) =
     if (action.mediaKind == XMediaKind.VIDEO) {
@@ -66,7 +77,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     sealed interface SheetState {
         data object InputUrl : SheetState
 
-        data class Configure(val urlList: List<String>) : SheetState
+        data class Configure(val urlList: List<String>, val detectOnSubmit: Boolean = true) :
+            SheetState
 
         data class Loading(val taskKey: String, val job: Job) : SheetState
 
@@ -107,6 +119,9 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         /** Enqueues clipboard or share URLs without opening the configuration sheet. */
         data class AutoDownload(val url: String) : Action
 
+        /** Explicit confirmation from the shared or pasted link sheet. */
+        data class DetectMedia(val url: String) : Action
+
         data class DownloadXMedia(val url: String, val mediaKind: XMediaKind) : Action
 
         data class RunCommand(
@@ -140,6 +155,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 is Action.FetchPlaylist -> fetchPlaylist(this)
                 is Action.DownloadWithPreset -> downloadWithPreset(urlList, preferences)
                 is Action.AutoDownload -> autoDownload(url)
+                is Action.DetectMedia -> detectAndQueue(url, fromInput = true)
                 is Action.DownloadXMedia -> downloadXMedia(this)
                 is Action.RunCommand -> runCommand(url, template, preferences)
                 Action.HideSheet -> hideDialog()
@@ -222,6 +238,10 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                 selectionStateFlow.value != SelectionState.Idle
         )
             return
+        detectAndQueue(url, fromInput = false)
+    }
+
+    private fun detectAndQueue(url: String, fromInput: Boolean) {
         val preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
         if (XMediaResolver.isXStatusUrl(url)) {
             autoDownloadXPost(url, preferences)
@@ -244,6 +264,11 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                             isDirectMedia = detection.isDirectMedia,
                         )
                     downloader.enqueue(Task(url = url, type = media, preferences = preferences))
+                } else if (fromInput) {
+                    // Keep the format and preset selector for ordinary web pages.
+                    mSheetStateFlow.value =
+                        SheetState.Configure(listOf(url), detectOnSubmit = false)
+                    return@withContext
                 } else {
                     downloader.enqueue(Task(url = url, preferences = preferences))
                 }
@@ -256,10 +281,10 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         val explicitKind = autoClipboardXMediaKind(url)
         startLoading(taskKey = "AutoX:$url") { generation ->
             val resolution = runCatching {
-                explicitKind?.let { XMediaResolver.resolve(url, it) }
-                    ?: XMediaResolver.resolveAll(url)
+                explicitKind
+                    ?.takeIf { it == XMediaKind.IMAGE }
+                    ?.let { XMediaResolver.resolve(url, it) } ?: XMediaResolver.resolveAll(url)
             }
-            if (!isCurrentRequest(generation)) return@startLoading
             if (explicitKind == XMediaKind.IMAGE && resolution.isFailure) {
                 withContext(Dispatchers.Main) {
                     if (!isCurrentRequest(generation)) return@withContext
@@ -369,6 +394,8 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         val loading = sheetState as? SheetState.Loading ?: return false
         val processStopped =
             loading.taskKey.startsWith("XMedia:") ||
+                loading.taskKey.startsWith("AutoMedia:") ||
+                loading.taskKey.startsWith("AutoX:") ||
                 YoutubeDL.destroyProcessById(id = loading.taskKey)
         loading.job.cancel()
         return processStopped

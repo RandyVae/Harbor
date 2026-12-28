@@ -2,7 +2,7 @@
 <resources>
     <string name="media_url">媒體連結</string>
     <string name="x_media_title">X 媒體下載</string>
-    <string name="x_media_description">選擇從此公開貼文下載影片、圖片或 GIF 動圖。</string>
+    <string name="x_media_description">自動辨識圖片、影片和 GIF，也可以只下載指定類型。</string>
     <string name="images">圖片</string>
     <string name="gif">GIF 動圖</string>
     <string name="paste_msg">貼上 URL</string>

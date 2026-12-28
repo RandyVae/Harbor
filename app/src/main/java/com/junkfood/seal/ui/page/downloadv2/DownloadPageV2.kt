@@ -195,7 +195,7 @@ enum class Filter {
     }
 }
 
-internal data class QueueMediaCounts(val video: Int, val audio: Int, val image: Int)
+internal data class QueueMediaCounts(val video: Int, val audio: Int, val image: Int, val gif: Int)
 
 internal fun visibleQueueTasks(entries: Map<Task, Task.State>, filter: Filter): List<Task> =
     entries.entries
@@ -208,16 +208,22 @@ internal fun visibleQueueTasks(entries: Map<Task, Task.State>, filter: Filter): 
 internal fun queueMediaCounts(tasks: List<Task>, states: Map<Task, Task.State>): QueueMediaCounts {
     var videos = 0
     var images = 0
+    var gifs = 0
     tasks.forEach { task ->
         val viewState = states[task]?.viewState ?: return@forEach
         when {
             viewState.mediaKind == XMediaKind.IMAGE -> images++
-            viewState.mediaKind == XMediaKind.VIDEO ||
-                viewState.mediaKind == XMediaKind.GIF ||
-                !viewState.videoFormats.isNullOrEmpty() -> videos++
+            viewState.mediaKind == XMediaKind.GIF -> gifs++
+            viewState.mediaKind == XMediaKind.VIDEO || !viewState.videoFormats.isNullOrEmpty() ->
+                videos++
         }
     }
-    return QueueMediaCounts(video = videos, audio = tasks.size - videos - images, image = images)
+    return QueueMediaCounts(
+        video = videos,
+        audio = tasks.size - videos - images - gifs,
+        image = images,
+        gif = gifs,
+    )
 }
 
 sealed interface UiAction {
@@ -581,6 +587,7 @@ fun DownloadPageImplV2(
                                 videoCount = mediaCounts.video,
                                 audioCount = mediaCounts.audio,
                                 imageCount = mediaCounts.image,
+                                gifCount = mediaCounts.gif,
                                 isGridView = isGridView,
                                 onToggleView = { isGridView = !isGridView },
                             )
@@ -955,6 +962,7 @@ fun SubHeader(
     videoCount: Int = 0,
     audioCount: Int = 0,
     imageCount: Int = 0,
+    gifCount: Int = 0,
     isGridView: Boolean = true,
     onToggleView: () -> Unit,
 ) {
@@ -971,6 +979,10 @@ fun SubHeader(
         if (imageCount > 0) {
             if (isNotEmpty()) append(", ")
             append(pluralStringResource(R.plurals.image_count, imageCount).format(imageCount))
+        }
+        if (gifCount > 0) {
+            if (isNotEmpty()) append(", ")
+            append(gifCount).append(" ").append(stringResource(R.string.gif))
         }
     }
 
