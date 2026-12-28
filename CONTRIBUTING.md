@@ -1,52 +1,49 @@
-# Contributing
+# Contributing to Harbor
 
-Before reading, you may know what [yt-dlp](https://github.com/yt-dlp/yt-dlp) is and what it does. In short, it's a CLI (Command Line Interface) program written in python, which lets you download videos from [1000+ websites](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md).
+Thanks for helping improve Harbor. Harbor is an open-source Material 3 Android media downloader derived from [Seal](https://github.com/JunkFood02/Seal), powered by [yt-dlp](https://github.com/yt-dlp/yt-dlp), FFmpeg, Aria2c, and QuickJS, with first-class support for public X (Twitter) videos, photos, and animated GIFs.
 
-For bug reports and feature requests, please search in issues first (including the closed ones). If there're no duplicates, feel free to [submit an issue](https://github.com/JunkFood02/Seal/issues/new) with an issue template.
+Before opening a new issue, search existing open and closed issues on [RandyVae/Harbor](https://github.com/RandyVae/Harbor/issues). For questions, ideas, and real-device feedback across ROMs (Pixel, One UI, HyperOS, ColorOS, OriginOS), start a thread in [GitHub Discussions](https://github.com/RandyVae/Harbor/discussions).
 
-**We'll probably ignore and close your issue if it's not using the existing templates or doesn't contain sufficient description.**
+## Scope
 
-For questions or any other ideas to improve, you can join our official [Telegram group](https://t.me/seal_app_group) or [Matrix space](https://matrix.to/#/#seal-space:matrix.org).
+Harbor focuses on 2 connected areas:
 
+1. **General `yt-dlp` GUI and custom command mode:** Clean Material 3 controls for downloading audio, video, subtitles, and playlists from 1,000+ sites supported by `yt-dlp`, plus full custom command templates for advanced flags.
+2. **Public X (Twitter) and clipboard workflow:** Reliable detection and saving of public X videos, original-resolution photos, and animated GIFs, plus focus-aware clipboard queueing and system Share integration.
 
-## Disclaimer
+Requests to bypass DRM, paywalls, or private account access controls will not be accepted.
 
-This is a toy project I use to learn Android development. Please do not have any expectations or assumptions about the quality of the code.
+## Reporting Bugs
 
+Use the [Bug Report](https://github.com/RandyVae/Harbor/issues/new?template=bug_report.yml) template and include:
 
-## Bug Report
+- Harbor version (for example `v2.1.3`) and architecture (`arm64-v8a` / etc.).
+- Device model and Android version.
+- Source type (`X / Twitter post`, `General yt-dlp site`, `Direct HTTPS media link`, or `App UI / Auto-update / Other`).
+- Steps to reproduce and the copied error report from Harbor (remove any personal cookies or tokens before posting).
 
-When submitting a bug report, please make sure your issue contains **enough** information for reproducing the problem, including the options or the custom command being used, the link to the video, and other fields in the issue template.
+## Pull Requests
 
+1. Fork `https://github.com/RandyVae/Harbor` and create a feature or fix branch from `main`.
+2. Keep changes focused and preserve GPL-3.0 headers and upstream Seal attribution.
+3. For UI changes, check light/dark themes, large font scaling (`1.3x+`), and portrait/landscape layouts. Attach before/after screenshots when possible.
+4. For download or parsing changes, add JVM unit tests under `app/src/test/java/com/junkfood/seal/` and verify no regression on existing media paths.
+5. Never commit signing keys, `keystore.properties`, passwords, or real user cookie files.
 
+### Local Build and Verification
 
-## Feature Request
+Requirements: **JDK 21**, **Android SDK Platform 37.2**, and **Build Tools 37.0.0**.
 
-Seal is and will remain a simple GUI for yt-dlp, providing most of the functionality of yt-dlp as is, without modifications. Thus, **we'll not take requests for features that yt-dlp does not support.**
+```sh
+./gradlew :app:testGenericDebugUnitTest
+./gradlew :app:lintGenericRelease
+./gradlew :app:assembleGenericDebug
+```
 
-The app has two download modes: 
+See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) for code entry points, architecture notes, and Android emulator verification conventions.
 
-- General mode: Save as audio, download playlist, and many other options that can be used individually or combined for normal download tasks. Once the download is complete, Seal will scan the files into the system media library, and store them in the download history.
-- Custom command mode: For advanced usage of yt-dlp, a user can create and store multiple command templates in the app, then select and use one of them directly to execute the yt-dlp command like in a terminal. In this mode, all of the GUI options and features in the general mode will be disabled.
+## Good Ways to Start
 
-Since most of the functions can be implemented in custom command mode, the "feature request" would be treated as adding a shortcut to the general mode. However, not all feature requests will be accepted and implemented in the app. [Why not add an option for that?](https://neugierig.org/software/blog/2018/07/options.html)
-
-
-
-## Pull Request
-
-If you wish to contribute to the project by submitting code directly, please first leave a comment under the relevant issue or file a new issue, describe the changes you are about to make.
-
-To avoid multiple pull requests resolving the same issue, let others know you are working on it by saying so in a comment, or ask the issue to be assigned to yourself.
-
-
-
-## New contributors
-
-Scan through our [existing issues](https://github.com/JunkFood02/Seal/issues) to find one that interests you. The [👋 good first issue](https://github.com/JunkFood02/Seal/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) is a good place to start exploring issues that are up-for-grab for newcomers. (Do not hesitate to ask for more details or clarifying questions on the issue!)
-
-
-
-## Building From Source
-
-Fork this project, import and compile it with the latest version of [Android Studio Canary](https://developer.android.com/studio/preview). 
+- Check open issues and [GitHub Discussions](https://github.com/RandyVae/Harbor/discussions) for reproducible extractor or layout issues.
+- Improve localization across the app's 58 `strings.xml` locale files.
+- Share compatibility reports from physical devices running different Android skins and screen sizes.

@@ -1,0 +1,9 @@
+Harbor 是衍生自開源項目 Seal 的 Material 3 Android 媒體下載軟件。
+
+核心功能：
+- 內置 youtubedl-android 0.18.1（yt-dlp、FFmpeg、Aria2c、QuickJS），支援下載逾 1,000 個網站的影片與音訊。
+- 原生支援公開 X（Twitter）影片、原圖及 GIF 動圖：自動辨識媒體類型、清除追蹤參數、一鍵覆蓋選項及合併 HLS 視訊與音軌為 MP4。
+- 首頁提供剪貼簿自動下載開關及系統分享浮動介面，自動略過敏感剪貼簿內容及重複連結。
+- Material 3 動態配色、OLED 純黑深色模式、橫向及平板自適應版面，以及音訊/影片/圖片/GIF 四分類下載紀錄。
+- 基於 Android 17（API 37.2）建置並完成 16 KB 頁大小對齊，Cookie 私人儲存且排除於雲端備份之外，支援應用內 GitHub Release 自動更新。
+- 依據 GPL-3.0 開源授權，不含廣告或追蹤分析。

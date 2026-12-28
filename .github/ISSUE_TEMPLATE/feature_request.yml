@@ -1,56 +1,48 @@
 name: Feature Request
-description: Suggest a new feature for the app
-labels: [ enhancement, new issue ]
+description: Suggest an improvement for Harbor's media engine, X workflow, or Material 3 UI
+labels: [enhancement, new issue]
 body:
   - type: checkboxes
     id: checklist
     attributes:
-      label: Checklist
-      description: |
-        Even if you're not sure about the answer, feel free to leave it blank and provide us with more information about this request.
+      label: Scope check
+      description: Optional context to help triage your suggestion.
       options:
-        - label: This feature I'm requesting is already implemented in yt-dlp.
+        - label: This relates to yt-dlp capabilities or custom command templates.
           required: false
-        - label: This feature is merely a UI/UX update.
+        - label: This relates to X (Twitter) media detection or saving.
           required: false
-        - label: This feature is suitable for primary users with little knowledge about yt-dlp.
+        - label: This is a UI, UX, tablet/foldable, or accessibility improvement.
           required: false
-        - label: This feature is available for most websites, not only the video platform I use.
-          required: false
-        - label: This feature is suitable for a large variety of videos.
-          required: false
-        - label: This feature is not going to conflict with many of the existing options.
-          required: false
+
   - type: textarea
-    id: description_1
+    id: problem
     attributes:
-      label: Is your feature request related to a problem? Please describe.
-      description:
-      placeholder: A clear and concise description of what the problem is. Ex. I'm always frustrated when [...]
+      label: What problem does this solve?
+      placeholder: Describe the workflow gap or friction you encountered.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      placeholder: Describe how you would like Harbor to behave.
+    validations:
+      required: true
+
+  - type: textarea
+    id: example_link
+    attributes:
+      label: Example public link (optional)
+      placeholder: Provide a non-private example link if relevant.
     validations:
       required: false
+
   - type: textarea
-    id: description_2
-    attributes:
-      label: Describe the solution you'd like
-      description:
-      placeholder: A clear and concise description of what you want to happen.
-    validations:
-      required: false
-  - type: textarea
-    id: description_3
-    attributes:
-      label: Video link
-      description:
-      placeholder: Please provide us with a link to the video for which this feature might be beneficial.
-    validations:
-      required: false
-  - type: textarea
-    id: description_4
+    id: context
     attributes:
       label: Additional context
-      description:
-      placeholder: Add any other context or screenshots about the feature request here.
+      placeholder: Add screenshots, mockups, or references here.
     validations:
       required: false
-      render: shell

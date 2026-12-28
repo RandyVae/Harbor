@@ -1,1 +1,1 @@
-从数千个网站下载视频与音频，以 Material You 设计风格呈现。
+Material 3 安卓全能媒体下载器，支持 yt-dlp 全站与 X 视频、原图、GIF

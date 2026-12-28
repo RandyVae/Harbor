@@ -1,2 +1,11 @@
-# disable blank issue creation
 blank_issues_enabled: false
+contact_links:
+  - name: Download Latest Harbor Release
+    url: https://github.com/RandyVae/Harbor/releases/latest
+    about: Get the latest signed APK (com.harbor.downloader) and view release notes.
+  - name: GitHub Discussions
+    url: https://github.com/RandyVae/Harbor/discussions
+    about: Ask questions, share ideas, and report compatibility across Android devices and ROMs.
+  - name: yt-dlp Supported Sites
+    url: https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md
+    about: Check whether a website is supported upstream by yt-dlp before filing a site request.
