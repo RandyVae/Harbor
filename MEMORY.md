@@ -18,11 +18,11 @@
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：已完成 Harbor `v2.1.3`（ARM64 `versionCode = 201030402`，APK SHA-256 `bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`），并完成 GitHub 旗舰主页、中英繁三语 README、品牌视觉横幅、社区贡献模板、Fastlane 元数据与仓库 Topics / Discussions 全套改版上线。
-- 当前阶段：文档与仓库门面改版已通过链接/YAML/港繁规范/源码零变动校验，待合入 `main` 并推送至 `harbor`（`RandyVae/Harbor`）。
+- 当前目标：已完成 Harbor `v2.1.3`（ARM64 `versionCode = 201030402`，APK SHA-256 `bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`）、GitHub 旗舰主页全套改版（`main` @ `21748b12`）以及完整跨对话交接体系（`AGENTS.md` + `.ai/HANDOFF.md` + 更新后的 `docs/HANDOVER.md`）。
+- 当前阶段：全部文档、模板、交接中枢与线上 GitHub 门面已对齐，待提交并推送最终交接文档至 `harbor/main`。
 - 进行中：无。
-- 下一步：在实体机复核高刷帧率与 `gfxinfo` 尾延迟；后续如发布更高版本可在实体机完整走一遍应用内下载升级安装流程。
-- 阻塞与边界：无阻塞。本次纯文档/社区模板/元数据改版未修改 `app/`、`color/`、`buildSrc/`，二进制发布包仍保持 `v2.1.3` 不变。
+- 下一步：在实体机复核高刷帧率与 `gfxinfo` 尾延迟；后续发布 `v2.1.4+` 时在实体机验证应用内自升级全流程；跟进 Issues / Discussions 中的 ROM 兼容性反馈。
+- 阻塞与边界：无阻塞。本轮文档/主页/交接补齐未修改 `app/`、`color/`、`buildSrc/`，二进制发布包仍保持 `v2.1.3` 不变。
 - 最近一次更新：2026-12-28 by Antigravity (Gemini)。此工作区 `harbor` 为 RandyVae/Harbor，`origin` 为上游 Seal。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
@@ -61,7 +61,9 @@
 
 | 文件 | 作用 | 最后更新 |
 |---|---|---|
-| [docs/HANDOVER.md](docs/HANDOVER.md) | 发布基线、风险、复现步骤与历史验收证据 | 2026-12-28 |
+| [AGENTS.md](AGENTS.md) | 跨 Agent 自动加载协作规则、远程红线、签名与模拟器规范 | 2026-12-28 |
+| [.ai/HANDOFF.md](.ai/HANDOFF.md) | 战术交接中枢、核心文件映射、模拟器自动化避坑与接力指令 | 2026-12-28 |
+| [docs/HANDOVER.md](docs/HANDOVER.md) | `v2.1.3` 发布基线、历史问题闭环与验收证据 | 2026-12-28 |
 | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 代码入口、构建测试、验签与发布约定 | 2026-12-28 |
 
 ## 跨 Agent 规则
