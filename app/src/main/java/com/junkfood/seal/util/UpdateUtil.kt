@@ -14,6 +14,7 @@ import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateLong
 import com.yausername.youtubedl_android.YoutubeDL
 import java.io.File
+import java.io.IOException
 import java.util.regex.Pattern
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -31,7 +32,7 @@ import okhttp3.ResponseBody
 
 object UpdateUtil {
 
-    const val isReleaseChannelConfigured = false
+    const val isReleaseChannelConfigured = true
 
     private const val OWNER = "RandyVae"
     private const val REPO = "Harbor"
@@ -40,15 +41,22 @@ object UpdateUtil {
     private const val X86 = "x86"
     private const val X64 = "x86_64"
     private const val TAG = "UpdateUtil"
+    private val KNOWN_ABIS = listOf(ARM64, ARM32, X64, X86)
 
     private val client = NetworkUtil.sharedClient
     private val requestForLatestRelease =
         Request.Builder()
             .url("https://api.github.com/repos/${OWNER}/${REPO}/releases/latest")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Harbor-Android")
             .build()
 
     private val requestForReleases =
-        Request.Builder().url("https://api.github.com/repos/${OWNER}/${REPO}/releases").build()
+        Request.Builder()
+            .url("https://api.github.com/repos/${OWNER}/${REPO}/releases")
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Harbor-Android")
+            .build()
 
     private const val ytdlpNightlyBuildRelease =
         "https://api.github.com/repos/yt-dlp/yt-dlp-nightly-builds/releases/latest"
@@ -76,22 +84,60 @@ object UpdateUtil {
                 }
         }
 
+    internal fun Release.parsedVersion(): Version {
+        val fromTag = tagName.toVersion()
+        return if (fromTag != EMPTY_VERSION) fromTag else name.toVersion()
+    }
+
+    internal fun selectLatestRelease(releases: List<Release>, stableOnly: Boolean): Release? =
+        releases
+            .asSequence()
+            .filter { it.draft != true }
+            .filter { !stableOnly || (it.preRelease != true && it.parsedVersion() is Version.Stable) }
+            .filter { it.parsedVersion() != EMPTY_VERSION }
+            .filter { release ->
+                release.assets?.any { asset ->
+                    asset.name?.endsWith(".apk", ignoreCase = true) == true &&
+                        !asset.browserDownloadUrl.isNullOrBlank()
+                } == true
+            }
+            .maxByOrNull { it.parsedVersion() }
+
+    private fun String.containsAbiToken(abi: String): Boolean =
+        Regex("(^|[-.])${Regex.escape(abi)}([-.]|$)", RegexOption.IGNORE_CASE).containsMatchIn(this)
+
+    internal fun selectReleaseAsset(release: Release, supportedAbis: List<String>): AssetsItem? {
+        val apkAssets =
+            release.assets.orEmpty().filter {
+                it.name?.endsWith(".apk", ignoreCase = true) == true &&
+                    !it.browserDownloadUrl.isNullOrBlank()
+            }
+        if (apkAssets.isEmpty()) return null
+        for (abi in supportedAbis) {
+            apkAssets.firstOrNull { it.name!!.containsAbiToken(abi) }?.let { return it }
+        }
+        return apkAssets.firstOrNull { asset ->
+            KNOWN_ABIS.none { abi -> asset.name!!.containsAbiToken(abi) }
+        }
+    }
+
     private fun getLatestRelease(): Release =
-        client.newCall(requestForReleases).execute().body.use {
-            val releaseList = jsonFormat.decodeFromString<List<Release>>(it.string())
-            val stable = UPDATE_CHANNEL.getInt() == STABLE
-            val latestRelease =
-                releaseList
-                    .filter { if (stable) it.name.toVersion() is Version.Stable else true }
-                    .maxByOrNull { it.name.toVersion() } ?: throw Exception("null response")
-            latestRelease
+        client.newCall(requestForReleases).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IOException("GitHub API HTTP ${response.code}")
+            }
+            val bodyString = response.body.string()
+            val releaseList = jsonFormat.decodeFromString<List<Release>>(bodyString)
+            val stableOnly = UPDATE_CHANNEL.getInt() == STABLE
+            selectLatestRelease(releaseList, stableOnly = stableOnly)
+                ?: throw IOException("No matching Harbor release found")
         }
 
     fun checkForUpdate(context: Context = App.context): Release? {
         if (!isReleaseChannelConfigured) return null
         val currentVersion = context.getCurrentVersion()
         val latestRelease = getLatestRelease()
-        val latestVersion = latestRelease.name.toVersion()
+        val latestVersion = latestRelease.parsedVersion()
         return if (currentVersion < latestVersion) latestRelease else null
     }
 
@@ -147,82 +193,97 @@ object UpdateUtil {
         release: Release,
     ): Flow<DownloadStatus> =
         withContext(Dispatchers.IO) {
-            val apkVersion =
-                context.packageManager
-                    .getPackageArchiveInfo(context.getLatestApk().absolutePath, 0)
-                    ?.versionName
-                    .toVersion()
+            val destFile = context.getLatestApk()
+            if (destFile.exists()) {
+                val apkVersion =
+                    context.packageManager
+                        .getPackageArchiveInfo(destFile.absolutePath, 0)
+                        ?.versionName
+                        .toVersion()
 
-            Log.d(TAG, apkVersion.toString())
+                Log.d(TAG, apkVersion.toString())
 
-            if (apkVersion >= release.name.toVersion()) {
-                return@withContext flow<DownloadStatus> {
-                    emit(DownloadStatus.Finished(context.getLatestApk()))
+                if (apkVersion >= release.parsedVersion()) {
+                    return@withContext flow<DownloadStatus> {
+                        emit(DownloadStatus.Finished(destFile))
+                    }
                 }
             }
 
-            val abiList = Build.SUPPORTED_ABIS
-            val preferredArch = abiList.firstOrNull() ?: return@withContext emptyFlow()
-
             val targetUrl =
-                release.assets
-                    ?.find {
-                        return@find it.name?.contains(preferredArch) ?: false
-                    }
-                    ?.browserDownloadUrl ?: return@withContext emptyFlow()
-            val request = Request.Builder().url(targetUrl).build()
-            try {
-                val response = client.newCall(request).execute()
-                val responseBody = response.body
-                return@withContext responseBody.downloadFileWithProgress(context.getLatestApk())
-            } catch (e: Exception) {
-                e.printStackTrace()
-            }
-            emptyFlow()
+                selectReleaseAsset(release, Build.SUPPORTED_ABIS.toList())?.browserDownloadUrl
+                    ?: return@withContext emptyFlow()
+            destFile.parentFile?.mkdirs()
+            val request =
+                Request.Builder()
+                    .url(targetUrl)
+                    .header("User-Agent", "Harbor-Android")
+                    .build()
+            downloadFileWithProgress(context, request, destFile)
         }
 
-    private fun ResponseBody.downloadFileWithProgress(saveFile: File): Flow<DownloadStatus> =
+    private fun downloadFileWithProgress(
+        context: Context,
+        request: Request,
+        saveFile: File,
+    ): Flow<DownloadStatus> =
         flow {
                 emit(DownloadStatus.Progress(0))
-
-                var deleteFile = true
-
+                val partFile = File(saveFile.parentFile, "${saveFile.name}.part")
+                var finished = false
                 try {
-                    byteStream().use { inputStream ->
-                        saveFile.outputStream().use { outputStream ->
-                            val totalBytes = contentLength()
-                            val data = ByteArray(8_192)
-                            var progressBytes = 0L
+                    client.newCall(request).execute().use { response ->
+                        if (!response.isSuccessful) {
+                            throw IOException("HTTP ${response.code}")
+                        }
+                        val body = response.body
+                        val totalBytes = body.contentLength()
+                        body.byteStream().use { inputStream ->
+                            partFile.outputStream().use { outputStream ->
+                                val data = ByteArray(64 * 1024)
+                                var progressBytes = 0L
 
-                            while (true) {
-                                val bytes = inputStream.read(data)
-
-                                if (bytes == -1) {
-                                    break
+                                while (true) {
+                                    val bytes = inputStream.read(data)
+                                    if (bytes == -1) break
+                                    outputStream.write(data, 0, bytes)
+                                    progressBytes += bytes
+                                    if (totalBytes > 0L) {
+                                        emit(
+                                            DownloadStatus.Progress(
+                                                percent =
+                                                    ((progressBytes * 100L) / totalBytes)
+                                                        .toInt()
+                                                        .coerceIn(0, 100)
+                                            )
+                                        )
+                                    }
                                 }
 
-                                outputStream.channel
-                                outputStream.write(data, 0, bytes)
-                                progressBytes += bytes
-                                emit(
-                                    DownloadStatus.Progress(
-                                        percent = ((progressBytes * 100) / totalBytes).toInt()
-                                    )
-                                )
-                            }
-
-                            when {
-                                progressBytes < totalBytes -> throw Exception("missing bytes")
-                                progressBytes > totalBytes -> throw Exception("too many bytes")
-                                else -> deleteFile = false
+                                if (totalBytes > 0L) {
+                                    check(progressBytes == totalBytes) {
+                                        "Incomplete APK download ($progressBytes / $totalBytes)"
+                                    }
+                                } else {
+                                    check(progressBytes > 0L) { "Empty APK response" }
+                                }
                             }
                         }
                     }
 
+                    check(
+                        context.packageManager.getPackageArchiveInfo(partFile.absolutePath, 0) !=
+                            null
+                    ) {
+                        "Downloaded file is not a valid APK"
+                    }
+                    if (saveFile.exists()) saveFile.delete()
+                    check(partFile.renameTo(saveFile)) { "Failed to finalize APK file" }
+                    finished = true
                     emit(DownloadStatus.Finished(saveFile))
                 } finally {
-                    if (deleteFile) {
-                        saveFile.delete()
+                    if (!finished) {
+                        partFile.delete()
                     }
                 }
             }
@@ -246,7 +307,7 @@ object UpdateUtil {
     data class AssetsItem(
         val name: String? = null,
         @SerialName("content_type") val contentType: String? = null,
-        val size: Int? = null,
+        val size: Long? = null,
         @SerialName("download_count") val downloadCount: Int? = null,
         @SerialName("created_at") val createdAt: String? = null,
         @SerialName("updated_at") val updatedAt: String? = null,

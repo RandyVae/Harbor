@@ -37,29 +37,32 @@ fun AppUpdater() {
         mutableStateOf(UpdateUtil.DownloadStatus.NotYet as UpdateUtil.DownloadStatus)
     }
     val scope = rememberCoroutineScope()
-    var updateJob: Job? = null
+    var updateJob by remember { mutableStateOf<Job?>(null) }
     var release by remember { mutableStateOf(UpdateUtil.Release()) }
     val settings =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            UpdateUtil.installLatestApk()
-        }
-    val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { result ->
-            if (result) {
-                UpdateUtil.installLatestApk()
-            } else {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    if (!context.packageManager.canRequestPackageInstalls())
-                        settings.launch(
-                            Intent(
-                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                Uri.parse("package:${context.packageName}"),
-                            )
-                        )
-                    else UpdateUtil.installLatestApk()
-                }
+            if (
+                Build.VERSION.SDK_INT < Build.VERSION_CODES.O ||
+                    context.packageManager.canRequestPackageInstalls()
+            ) {
+                UpdateUtil.installLatestApk(context)
             }
         }
+    val triggerInstall: () -> Unit = {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()
+        ) {
+            settings.launch(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}"),
+                )
+            )
+        } else {
+            UpdateUtil.installLatestApk(context)
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (
@@ -85,20 +88,19 @@ fun AppUpdater() {
                 showUpdateDialog = false
                 updateJob?.cancel()
             },
-            title = release.name.toString(),
+            title = release.name?.takeIf { it.isNotBlank() } ?: release.tagName.orEmpty(),
             onConfirmUpdate = {
+                updateJob?.cancel()
                 updateJob =
                     scope.launch(Dispatchers.IO) {
                         runCatching {
-                                UpdateUtil.downloadApk(release = release).collect { downloadStatus
-                                    ->
-                                    currentDownloadStatus = downloadStatus
-                                    if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
-                                        launcher.launch(
-                                            Manifest.permission.REQUEST_INSTALL_PACKAGES
-                                        )
+                                UpdateUtil.downloadApk(context = context, release = release)
+                                    .collect { downloadStatus ->
+                                        currentDownloadStatus = downloadStatus
+                                        if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
+                                            triggerInstall()
+                                        }
                                     }
-                                }
                             }
                             .onFailure {
                                 it.printStackTrace()
@@ -106,11 +108,10 @@ fun AppUpdater() {
                                 ToastUtil.makeToastSuspend(
                                     resources.getString(R.string.app_update_failed)
                                 )
-                                return@launch
                             }
                     }
             },
-            releaseNote = release.body.toString(),
+            releaseNote = release.body.orEmpty(),
             downloadStatus = currentDownloadStatus,
         )
     }

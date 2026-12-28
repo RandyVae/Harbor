@@ -5,6 +5,18 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.1.3] - 2026-12-28
+
+### Changed
+
+- **Full 16 KB ELF page alignment (all 4 ABIs retained)**: Upgraded `mmkv` (`1.3.12` → `1.3.17`) and `youtubedl-android` (`0.17.3` → `0.18.1`, adding `libqjs.so` QuickJS engine), eliminating all 4 `Aligned16KB` lint warnings while retaining `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64` support. Every ELF64 `.so` inside the ARM64 APK is verified aligned to `0x4000` (16 KB).
+- **In-app auto-update enabled for `RandyVae/Harbor`**: Flipped `UpdateUtil.isReleaseChannelConfigured = true`, declared `REQUEST_INSTALL_PACKAGES` in `AndroidManifest.xml`, added `<external-files-path>` to `provider_paths.xml`, routed unconfigured/F-Droid builds to `AutoUpdateUnavailableDialog` on `AboutPage`, and removed the unused Seal `weblate` constant.
+- **Resource & translation cleanup**: Deleted 3 unused legacy Seal drawables (`icons8_matrix.xml`, `icons8_telegram_app.xml`, `seal.xml`) and 68 unreferenced string keys (2,793 entries across 58 `strings.xml` files), and added missing `\n\n%1$s` directory placeholders to `clear_temp_files_info` in `si`, `nn`, `nl`, `nb`, `ms`, and `da` (`UnusedResources: 0`, `StringFormatCount: 0`).
+
+### Fixed
+
+- **Hardened `UpdateUtil`, `UpdateDialog`, and `AppUpdater`**: Filter out `draft` and `preRelease` (on Stable channel) releases and releases without `.apk` assets; parse `tagName` with fallback to `name`; match ABI tokens strictly on `[-.]` boundaries (preventing `x86` from matching `x86_64`) with universal APK fallback; validate HTTP status codes, chunked responses (`contentLength <= 0`), and downloaded APK archive headers via `.part` atomic rename; change `AssetsItem.size` to `Long?`; unify `canRequestPackageInstalls()` permission flows; fix `updateJob` cancellation in `AppUpdater` and `UpdateDialog`.
+
 ## [Harbor 2.1.2] - 2026-12-28
 
 ### Fixed
