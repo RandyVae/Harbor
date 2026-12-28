@@ -1,1 +1,1 @@
-Video/Audio downloader designed and themed with Material You
+Material 3 media downloader for yt-dlp sites and X videos, photos, and GIFs

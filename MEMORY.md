@@ -9,20 +9,20 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feat/harbor-2.1.3-16kb-autoupdate-cleanup` @ `a342d2a9`（2026-12-28），未提交 73 个文件
+- Git：`docs/github-landing-overhaul` @ `b39a06ec`（2026-12-28），未提交 133 个文件
 - 权威记忆文件：
   - `docs/HANDOVER.md` — 项目交接（docs），最后更新 2026-12-28（今天）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 22:54 by `sync.py`
+- 最后同步：2026-12-28 23:20 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：已完成 Harbor `v2.1.3`（ARM64 `versionCode = 201030402`，APK SHA-256 `bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`），一次清零 16 KB 对齐告警（保留 32-bit 架构）、打通 `RandyVae/Harbor` 应用内自动更新，并清零全部无用资源与占位符告警。
-- 当前阶段：已在 Android 17.2 Google Play Pixel 9 Pro（`user/release-keys`，硬件 GPU `Apple M3 Pro` Metal 加速）完成 Release R8 验收、合并至 `main` 并推送发布。
+- 当前目标：已完成 Harbor `v2.1.3`（ARM64 `versionCode = 201030402`，APK SHA-256 `bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`），并完成 GitHub 旗舰主页、中英繁三语 README、品牌视觉横幅、社区贡献模板、Fastlane 元数据与仓库 Topics / Discussions 全套改版上线。
+- 当前阶段：文档与仓库门面改版已通过链接/YAML/港繁规范/源码零变动校验，待合入 `main` 并推送至 `harbor`（`RandyVae/Harbor`）。
 - 进行中：无。
 - 下一步：在实体机复核高刷帧率与 `gfxinfo` 尾延迟；后续如发布更高版本可在实体机完整走一遍应用内下载升级安装流程。
-- 阻塞与边界：无阻塞。Lint 检查 `Errors/Fatals: 0`、`Aligned16KB: 0`、`UnusedResources: 0`、`StringFormatCount: 0`、`VectorPath: 0`；APK 因升级 `youtubedl-android 0.18.1`（含新版 FFmpeg 与 QuickJS）由 `40M` 增至 `61M`。
+- 阻塞与边界：无阻塞。本次纯文档/社区模板/元数据改版未修改 `app/`、`color/`、`buildSrc/`，二进制发布包仍保持 `v2.1.3` 不变。
 - 最近一次更新：2026-12-28 by Antigravity (Gemini)。此工作区 `harbor` 为 RandyVae/Harbor，`origin` 为上游 Seal。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
@@ -32,6 +32,7 @@
 - 2026-12-26：普通 Git 文件将安装包限制在 100 MB 内，通用 APK 约 160 MB，故仓库提供 62 MB arm64 debug 预览包并在 README 标注签名和包名。
 - 2026-12-26：错误页遗漏 X 媒体下载动作，X 元数据请求失败时执行异常导致闪退；增加动作到错误报告 URL 的回归测试，并通过模拟器验证 HTTP 403 展示为错误而非崩溃。
 - 2026-12-28：完成全面审计整改并发布 Harbor v2.1.0：移除硬编码上游 PAT 的赞助死代码与自动关闭 twitter/403 的 `Issue-Handler.yaml`；X 视频改走 `.harbor-x-staging/<uuid>` 暂存搬移以支持重复下载生成 `(2).mp4`；暂保留 MMKV 1.3.12 以维持 32-bit ABI 构建，16 KB 对齐列为后续决策项。
+- 2026-12-28：完成 GitHub 主页与社区门面重构：提供 `README.md`（英）、`README.zh-CN.md`（简中）、`README.zh-HK.md`（港繁）三语旗舰介绍，合成 `docs/assets/harbor-hero.png` 横幅与 6 张 Android 17.2 Pixel 9 Pro 优化截图；清理过时上游 `translations/README-*.md` 与 `fastlane/metadata/android/` 残留并更新为 Harbor 三语元数据；重写 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/*` 与 `PULL_REQUEST_TEMPLATE.md`；开启 GitHub Discussions 并配置 17 个检索 Topics。
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
 

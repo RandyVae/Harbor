@@ -1,10 +1,9 @@
-<b>Features</b>
-Download videos and audio files from video platforms supported by yt-dlp
-Embed metadata and video thumbnail into extracted audio files
-Download all videos in the playlist with one click
-Use embedded aria2c as external downloader for all your downloads
-Embed subtitles into downloaded videos
-Execute custom yt-dlp commands with templates
-Manage in-app downloads and custom command templates
-Easy to use and user-friendly
-Material Design 3 style UI, with dynamic color theme
+Harbor is an open-source Material 3 Android media downloader derived from Seal.
+
+Key features:
+- Powered by yt-dlp, FFmpeg, Aria2c, and QuickJS (youtubedl-android 0.18.1) to download video and audio from 1,000+ supported sites.
+- First-class public X (Twitter) support: auto-detect videos, original-resolution photos, and animated GIFs, strip tracking parameters, and mux HLS video/audio into MP4.
+- Focus-aware clipboard auto-download toggle and lightweight system Share overlay.
+- Material 3 UI with Dynamic Color, OLED black dark theme, adaptive landscape/tablet layouts, and 4-category download history (Audio, Video, Images, GIF).
+- Compiled against Android 17 (API 37.2) with 16 KB ELF page alignment, private cookie storage excluded from cloud backup, and built-in GitHub Release updates.
+- Licensed under GPL-3.0 with no ads and no analytics.
