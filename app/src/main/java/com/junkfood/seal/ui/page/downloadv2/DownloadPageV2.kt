@@ -346,6 +346,8 @@ fun DownloadPageV2(
     var showDialog by remember {
         mutableStateOf(sheetValue == DownloadDialogViewModel.SheetValue.Expanded)
     }
+    val draftUrl by dialogViewModel.draftUrlFlow.collectAsStateWithLifecycle()
+    val draftXMediaKind by dialogViewModel.draftXMediaKindFlow.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(sheetValue) {
@@ -368,6 +370,10 @@ fun DownloadPageV2(
             sheetState = sheetState,
             config = Config(),
             preferences = preferences,
+            draftUrl = draftUrl,
+            selectedXMediaKind = draftXMediaKind,
+            onDraftUrlChange = dialogViewModel::updateDraftUrl,
+            onXMediaKindChange = dialogViewModel::updateDraftXMediaKind,
             onPreferencesUpdate = { preferences = it },
             onActionPost = { dialogViewModel.postAction(it) },
         )

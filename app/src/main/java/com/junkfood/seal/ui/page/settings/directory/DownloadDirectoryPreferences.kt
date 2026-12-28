@@ -113,6 +113,7 @@ import com.junkfood.seal.util.SUBDIRECTORY_EXTRACTOR
 import com.junkfood.seal.util.SUBDIRECTORY_PLAYLIST_TITLE
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.File
 import kotlinx.coroutines.withContext
 
 private const val ytdlpOutputTemplateReference = "https://github.com/yt-dlp/yt-dlp#output-template"
@@ -407,12 +408,14 @@ fun DownloadDirectoryPreferences(onNavigateBack: () -> Unit) {
                 ConfirmButton {
                     showClearTempDialog = false
                     scope.launch(Dispatchers.IO) {
-                        FileUtil.clearTempFiles(context.getConfigDirectory())
                         val count =
                             FileUtil.run {
-                                clearTempFiles(getExternalTempDir()) +
+                                clearConfigTempFiles(context.getConfigDirectory()) +
+                                    clearTempFiles(getExternalTempDir()) +
                                     clearTempFiles(context.getSdcardTempDir(null)) +
-                                    clearTempFiles(context.getInternalTempDir())
+                                    clearTempFiles(context.getInternalTempDir()) +
+                                    clearStagingDir(File(App.videoDownloadDir)) +
+                                    clearStagingDir(File(App.privateDownloadDir))
                             }
 
                         withContext(Dispatchers.Main) {

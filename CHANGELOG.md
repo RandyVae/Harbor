@@ -5,6 +5,19 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.1.2] - 2026-12-28
+
+### Fixed
+
+- **Rotation & draft URL preservation**: Unify `NavigationDrawer` into a single `ModalNavigationDrawer` structure so rotating across `Compact/Medium ↔ Expanded` no longer tears down the `NavHost` composition tree; hoist `InputUrlDialog` draft URL and selected X media kind into `DownloadDialogViewModel`; preserve edits in `TemplateEditPage` across lazy template emissions and rotation.
+- **File opening & sharing MIME resolution**: Add case-insensitive extension-based MIME mapping and `MediaCategory` classification in `FileUtil`; pass `setDataAndType` on `ACTION_VIEW` intents; keep `data = null` with `type`, `EXTRA_STREAM`, and `ClipData` on `ACTION_SEND` intents (fixing broken sharing and invalid `"media/*"` fallback).
+- **Remaining M2 bottom sheets**: Migrate `VideoDetailDrawer` and `TaskListPage` creator sheet to M3 `SealModalBottomSheet` (using `LocalWindowInfo` height for split-screen accuracy), remove dead `SealModalBottomSheetM2`/`rememberSheetState`, and synchronize `FormatPage` and `PlaylistSelectionPage` M2 variant dismissal when tapping the top scrim to prevent invisible UI wedges.
+- **Downloads history accuracy**: Remove the `.sortedBy { info.filterByType() }` bug pushing new audio downloads to the bottom of history; add `Images` and `GIF` filter chips; replace hardcoded `"video/audio"` multi-select text with pluralized counts across all 4 categories; preserve multi-select state across background updates; save post URLs and local offline thumbnails for downloaded X images.
+- **Queue ActionSheet & X GIF previews**: Hide `00:00` / `0.00 MB` metadata when absent, match the `Open file` icon to the media kind, hide open/share buttons when a completed task has no output file path, and extract `animatedGif.poster` / `mediaDetails` thumbnails in `XMediaResolver`.
+- **Temp cleanup safety**: Restrict `cacheDir` cleanup to `config*.txt` (no longer wiping Coil image caches) and explicitly clean `.harbor-x-staging` inside `videoDownloadDir` and `privateDownloadDir`.
+- **Reliability & leaks**: Destroy `WebView` on dispose, replace literal `"null"` page titles with `websiteUrl` + ellipsis, move `CookieManager.flush()` off the main thread, normalize schemeless URLs in `CookieGeneratorDialog`, close SQLite DB/cursor with `.use {}` and guard blank `hostKey` in `DownloadUtil.getCookieListFromDatabase`.
+- **Notifications & settings**: Replace upstream `ic_stat_seal` cartoon icon with Harbor monochrome `ic_stat_harbor` (eliminating the `VectorPath` warning), update notification group ID to `harbor.download.notification`, attach default `MainActivity` `contentIntent` and per-notification `requestCode`, cap error report extras at `16 KB`, add empty state and blank-URL guard on `TaskListPage`, auto-navigate back on missing `TaskLogPage` task, show `AutoUpdateUnavailableDialog` on unconfigured `AboutPage` taps, remove upstream Seal Weblate hint from `LanguagesPage` and fix stale locale selection & loop bounds, add upstream `Seal (GPLv3)` to `CreditsPage`, and fix `auto_update_disabled_msg` format mismatches in `zh-rCN`/`zh-rTW`.
+
 ## [Harbor 2.1.1] - 2026-12-28
 
 ### Changed

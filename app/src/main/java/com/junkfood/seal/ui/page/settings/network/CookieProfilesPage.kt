@@ -351,7 +351,13 @@ fun CookieGeneratorDialog(
                 )
 
                 TextButtonWithIcon(
-                    onClick = { navigateToCookieGeneratorPage() },
+                    onClick = {
+                        val trimmed = url.trim()
+                        if (trimmed.isNotEmpty() && !trimmed.contains("://")) {
+                            cookiesViewModel.updateUrl("https://$trimmed")
+                        }
+                        navigateToCookieGeneratorPage()
+                    },
                     icon = Icons.Outlined.GeneratingTokens,
                     text = stringResource(id = R.string.generate_new_cookies),
                 )
@@ -359,7 +365,13 @@ fun CookieGeneratorDialog(
         },
         dismissButton = { DismissButton { onDismissRequest() } },
         confirmButton = {
-            ConfirmButton(enabled = url.isNotEmpty()) {
+            ConfirmButton(enabled = url.isNotBlank()) {
+                val trimmed = url.trim()
+                if (!trimmed.contains("://")) {
+                    cookiesViewModel.updateUrl("https://$trimmed")
+                } else if (trimmed != url) {
+                    cookiesViewModel.updateUrl(trimmed)
+                }
                 cookiesViewModel.updateCookieProfile()
                 onDismissRequest()
             }

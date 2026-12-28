@@ -14,6 +14,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE
 import com.junkfood.seal.App.Companion.context
+import com.junkfood.seal.MainActivity
 import com.junkfood.seal.NotificationActionReceiver
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_CANCEL_TASK
 import com.junkfood.seal.NotificationActionReceiver.Companion.ACTION_ERROR_REPORT
@@ -34,15 +35,24 @@ object NotificationUtil {
     private const val PROGRESS_INITIAL = 0
     private const val CHANNEL_ID = "download_notification"
     private const val SERVICE_CHANNEL_ID = "download_service"
-    private const val NOTIFICATION_GROUP_ID = "seal.download.notification"
+    private const val NOTIFICATION_GROUP_ID = "harbor.download.notification"
     private const val DEFAULT_NOTIFICATION_ID = 100
     const val SERVICE_NOTIFICATION_ID = 123
+    private const val MAX_ERROR_REPORT_EXTRA_CHARS = 16_384
     private lateinit var serviceNotification: Notification
 
-    //    private var builder =
-    //        NotificationCompat.Builder(context, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_seal)
-    private val commandNotificationBuilder =
-        NotificationCompat.Builder(context, CHANNEL_ID).setSmallIcon(R.drawable.ic_stat_seal)
+    private fun defaultContentIntent(requestCode: Int): PendingIntent {
+        val intent =
+            Intent(context.applicationContext, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+        return PendingIntent.getActivity(
+            context.applicationContext,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+    }
 
     @RequiresApi(Build.VERSION_CODES.O)
     fun createNotificationChannel() {
@@ -93,11 +103,12 @@ object NotificationUtil {
             }
 
         NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_seal)
+            .setSmallIcon(R.drawable.ic_stat_harbor)
             .setContentTitle(title)
             .setProgress(PROGRESS_MAX, progress, progress <= 0)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setContentIntent(defaultContentIntent(notificationId))
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .run {
                 pendingIntent?.let {
@@ -119,12 +130,12 @@ object NotificationUtil {
 
         val builder =
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_harbor)
                 .setContentText(text)
                 .setOngoing(false)
                 .setAutoCancel(true)
+                .setContentIntent(intent ?: defaultContentIntent(notificationId))
         title?.let { builder.setContentTitle(title) }
-        intent?.let { builder.setContentIntent(intent) }
         notificationManager.notify(notificationId, builder.build())
     }
 
@@ -136,11 +147,12 @@ object NotificationUtil {
         //        notificationManager.cancel(notificationId)
         val builder =
             NotificationCompat.Builder(context, CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_harbor)
                 .setContentText(text)
                 .setProgress(0, 0, false)
                 .setAutoCancel(true)
                 .setOngoing(false)
+                .setContentIntent(defaultContentIntent(notificationId))
                 .setStyle(null)
         title?.let { builder.setContentTitle(title) }
 
@@ -150,7 +162,7 @@ object NotificationUtil {
     fun makeServiceNotification(intent: PendingIntent, text: String? = null): Notification {
         serviceNotification =
             NotificationCompat.Builder(context, SERVICE_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_stat_seal)
+                .setSmallIcon(R.drawable.ic_stat_harbor)
                 .setContentTitle(context.getString(R.string.service_title))
                 .setContentText(text)
                 .setOngoing(true)
@@ -184,7 +196,7 @@ object NotificationUtil {
             Intent()
                 .setClass(context, NotificationActionReceiver::class.java)
                 .putExtra(NOTIFICATION_ID_KEY, notificationId)
-                .putExtra(ERROR_REPORT_KEY, report)
+                .putExtra(ERROR_REPORT_KEY, report.take(MAX_ERROR_REPORT_EXTRA_CHARS))
                 .putExtra(ACTION_KEY, ACTION_ERROR_REPORT)
 
         val pendingIntent =
@@ -197,10 +209,12 @@ object NotificationUtil {
                     PendingIntent.FLAG_UPDATE_CURRENT,
             )
         NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_seal)
+            .setSmallIcon(R.drawable.ic_stat_harbor)
             .setContentTitle(title)
             .setContentText(context.getString(textId))
             .setOngoing(false)
+            .setAutoCancel(true)
+            .setContentIntent(defaultContentIntent(notificationId))
             .addAction(
                 R.drawable.outline_content_copy_24,
                 context.getString(R.string.copy_error_report),
@@ -239,14 +253,15 @@ object NotificationUtil {
             )
 
         NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_seal)
+            .setSmallIcon(R.drawable.ic_stat_harbor)
             .setContentTitle(
                 "[${templateName}_${taskUrl}] " +
                     context.getString(R.string.execute_command_notification)
             )
             .setContentText(text)
             .setOngoing(true)
-            .setProgress(PROGRESS_MAX, progress, progress == -1)
+            .setContentIntent(defaultContentIntent(notificationId))
+            .setProgress(PROGRESS_MAX, progress, progress <= 0)
             .addAction(
                 R.drawable.outline_cancel_24,
                 context.getString(R.string.cancel),

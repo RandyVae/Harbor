@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.material.ModalBottomSheetValue
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Cancel
@@ -27,6 +29,7 @@ import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.NewLabel
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -38,12 +41,14 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +77,7 @@ import com.junkfood.seal.ui.component.OutlinedButtonChip
 import com.junkfood.seal.ui.component.OutlinedButtonWithIcon
 import com.junkfood.seal.ui.component.PasteFromClipBoardButton
 import com.junkfood.seal.ui.component.SealDialog
-import com.junkfood.seal.ui.component.SealModalBottomSheetM2
+import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.TaskStatus
 import com.junkfood.seal.ui.page.settings.command.CommandTemplateDialog
 import com.junkfood.seal.util.PreferenceUtil
@@ -89,12 +94,8 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
     val view = LocalView.current
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    var showBottomSheet by remember { mutableStateOf(false) }
-    val sheetState =
-        androidx.compose.material.rememberModalBottomSheetState(
-            skipHalfExpanded = true,
-            initialValue = ModalBottomSheetValue.Hidden,
-        )
+    var showBottomSheet by rememberSaveable { mutableStateOf(false) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -113,13 +114,7 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
         },
         floatingActionButton = {
             FloatingActionButton(
-                onClick = {
-                    scope.launch {
-                        showBottomSheet = true
-                        delay(50)
-                        sheetState.show()
-                    }
-                },
+                onClick = { showBottomSheet = true },
                 modifier = Modifier.padding(vertical = 18.dp, horizontal = 6.dp),
             ) {
                 Icon(Icons.Outlined.Add, stringResource(id = R.string.new_task))
@@ -127,32 +122,58 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
         },
     ) { paddings ->
         val clipboardManager = LocalClipboardManager.current
-        LazyColumn(
-            modifier = Modifier.padding(paddings),
-            contentPadding = PaddingValues(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            items(
-                Downloader.mutableTaskList.values.toList().sortedBy { it.state.toStatus() },
-                key = { it.toKey() },
+        if (Downloader.mutableTaskList.isEmpty()) {
+            Box(
+                modifier = Modifier.padding(paddings).fillMaxSize(),
+                contentAlignment = Alignment.Center,
             ) {
-                it.run {
-                    CustomCommandTaskItem(
-                        status = state.toStatus(),
-                        progress =
-                            if (state is Downloader.CustomCommandTask.State.Running)
-                                state.progress / 100f
-                            else 0f,
-                        progressText = currentLine,
-                        url = url,
-                        templateName = template.name,
-                        onCancel = { onCancel() },
-                        onCopyError = { onCopyError(clipboardManager) },
-                        onRestart = { onRestart() },
-                        onCopyLog = { onCopyLog(clipboardManager) },
-                        onShowLog = { onNavigateToDetail(hashCode()) },
-                        modifier = Modifier.animateItem(),
+                Column(
+                    modifier = Modifier.padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Terminal,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(48.dp),
                     )
+                    Text(
+                        text = stringResource(R.string.no_custom_command_tasks),
+                        modifier = Modifier.padding(top = 12.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.padding(paddings),
+                contentPadding = PaddingValues(24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                items(
+                    Downloader.mutableTaskList.values.toList().sortedBy { it.state.toStatus() },
+                    key = { it.toKey() },
+                ) {
+                    it.run {
+                        CustomCommandTaskItem(
+                            status = state.toStatus(),
+                            progress =
+                                if (state is Downloader.CustomCommandTask.State.Running)
+                                    state.progress / 100f
+                                else 0f,
+                            progressText = currentLine,
+                            url = url,
+                            templateName = template.name,
+                            onCancel = { onCancel() },
+                            onCopyError = { onCopyError(clipboardManager) },
+                            onRestart = { onRestart() },
+                            onCopyLog = { onCopyLog(clipboardManager) },
+                            onShowLog = { onNavigateToDetail(hashCode()) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
         }
@@ -161,85 +182,95 @@ fun TaskListPage(onNavigateBack: () -> Unit, onNavigateToDetail: (Int) -> Unit) 
         scope.launch { sheetState.hide() }.invokeOnCompletion { showBottomSheet = false }
     }
 
-    BackHandler(showBottomSheet) { onDismissRequest() }
-
-    if (showBottomSheet)
-        SealModalBottomSheetM2(
+    if (showBottomSheet) {
+        SealModalBottomSheet(
             sheetState = sheetState,
-            sheetContent = {
-                val clipboardManager = LocalClipboardManager.current
+            contentPadding = PaddingValues(horizontal = 24.dp),
+            onDismissRequest = onDismissRequest,
+        ) {
+            val clipboardManager = LocalClipboardManager.current
 
-                var showTemplateSelectionDialog by remember { mutableStateOf(false) }
-                var showTemplateCreatorDialog by remember { mutableStateOf(false) }
-                var showTemplateEditorDialog by remember { mutableStateOf(false) }
+            var showTemplateSelectionDialog by remember { mutableStateOf(false) }
+            var showTemplateCreatorDialog by remember { mutableStateOf(false) }
+            var showTemplateEditorDialog by remember { mutableStateOf(false) }
 
-                val template by
-                    remember(
-                        showTemplateCreatorDialog,
-                        showTemplateSelectionDialog,
-                        showTemplateEditorDialog,
-                    ) {
-                        mutableStateOf(PreferenceUtil.getTemplate())
-                    }
-
-                var url by remember { mutableStateOf("") }
-
-                LaunchedEffect(sheetState.targetValue) {
-                    if (sheetState.targetValue == ModalBottomSheetValue.Expanded)
-                        url = matchUrlFromString(clipboardManager.getText()?.text.toString(), true)
+            val templates by PreferenceUtil.templateListStateFlow.collectAsStateWithLifecycle()
+            val selectedTemplateId by TEMPLATE_ID.intState
+            val template =
+                remember(templates, selectedTemplateId) {
+                    templates.find { it.id == selectedTemplateId }
+                        ?: templates.firstOrNull()
+                        ?: CommandTemplate(0, "", "")
                 }
 
-                Column(Modifier.fillMaxWidth()) {
-                    TaskCreatorDialogContent(
-                        url = url,
-                        onValueChange = { url = it },
-                        template = template,
-                        onTemplateSelectionClicked = { showTemplateSelectionDialog = true },
-                        onNewTemplateClicked = { showTemplateCreatorDialog = true },
-                        onEditClicked = { showTemplateEditorDialog = true },
-                    )
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
-                        item {
-                            OutlinedButtonWithIcon(
-                                modifier = Modifier.padding(horizontal = 12.dp),
-                                onClick = onDismissRequest,
-                                icon = Icons.Outlined.Cancel,
-                                text = stringResource(R.string.cancel),
+            var url by rememberSaveable { mutableStateOf("") }
+            var initializedFromClipboard by rememberSaveable { mutableStateOf(false) }
+
+            LaunchedEffect(Unit) {
+                if (!initializedFromClipboard) {
+                    initializedFromClipboard = true
+                    if (url.isEmpty()) {
+                        url =
+                            matchUrlFromString(
+                                clipboardManager.getText()?.text.orEmpty(),
+                                true,
                             )
-                        }
-                        item {
-                            FilledButtonWithIcon(
-                                onClick = {
-                                    view.slightHapticFeedback()
-                                    Downloader.executeCommandWithUrl(url)
-                                    onDismissRequest()
-                                },
-                                icon = Icons.Outlined.DownloadDone,
-                                text = stringResource(R.string.start),
-                            )
-                        }
                     }
                 }
-                if (showTemplateSelectionDialog) {
-                    TemplatePickerDialog() { showTemplateSelectionDialog = false }
+            }
+
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                TaskCreatorDialogContent(
+                    url = url,
+                    onValueChange = { url = it },
+                    template = template,
+                    onTemplateSelectionClicked = { showTemplateSelectionDialog = true },
+                    onNewTemplateClicked = { showTemplateCreatorDialog = true },
+                    onEditClicked = { showTemplateEditorDialog = true },
+                )
+                LazyRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 20.dp),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    item {
+                        OutlinedButtonWithIcon(
+                            modifier = Modifier.padding(end = 12.dp),
+                            onClick = onDismissRequest,
+                            icon = Icons.Outlined.Cancel,
+                            text = stringResource(R.string.cancel),
+                        )
+                    }
+                    item {
+                        FilledButtonWithIcon(
+                            enabled = url.isNotBlank(),
+                            onClick = {
+                                view.slightHapticFeedback()
+                                Downloader.executeCommandWithUrl(url.trim())
+                                onDismissRequest()
+                            },
+                            icon = Icons.Outlined.DownloadDone,
+                            text = stringResource(R.string.start),
+                        )
+                    }
                 }
-                if (showTemplateCreatorDialog) {
-                    CommandTemplateDialog(
-                        onDismissRequest = { showTemplateCreatorDialog = false },
-                        confirmationCallback = { scope.launch { TEMPLATE_ID.updateInt(it) } },
-                    )
-                }
-                if (showTemplateEditorDialog) {
-                    CommandTemplateDialog(
-                        commandTemplate = template,
-                        onDismissRequest = { showTemplateEditorDialog = false },
-                    )
-                }
-            },
-        )
+            }
+            if (showTemplateSelectionDialog) {
+                TemplatePickerDialog() { showTemplateSelectionDialog = false }
+            }
+            if (showTemplateCreatorDialog) {
+                CommandTemplateDialog(
+                    onDismissRequest = { showTemplateCreatorDialog = false },
+                    confirmationCallback = { scope.launch { TEMPLATE_ID.updateInt(it) } },
+                )
+            }
+            if (showTemplateEditorDialog) {
+                CommandTemplateDialog(
+                    commandTemplate = template,
+                    onDismissRequest = { showTemplateEditorDialog = false },
+                )
+            }
+        }
+    }
 }
 
 private fun Downloader.CustomCommandTask.State.toStatus(): TaskStatus =

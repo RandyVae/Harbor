@@ -94,6 +94,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.junkfood.seal.App
 import com.junkfood.seal.R
+import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.ui.common.HapticFeedback.longPressHapticFeedback
 import com.junkfood.seal.ui.common.motion.materialSharedAxisX
 import com.junkfood.seal.ui.component.ButtonChip
@@ -198,6 +199,10 @@ fun DownloadDialog(
     config: Config,
     sheetState: SheetState,
     preferences: DownloadUtil.DownloadPreferences,
+    draftUrl: String = "",
+    selectedXMediaKind: XMediaKind? = null,
+    onDraftUrlChange: ((String) -> Unit)? = null,
+    onXMediaKindChange: ((XMediaKind?) -> Unit)? = null,
     onPreferencesUpdate: (DownloadUtil.DownloadPreferences) -> Unit,
     state: DownloadDialogViewModel.SheetState = InputUrl,
     onActionPost: (Action) -> Unit = {},
@@ -215,6 +220,10 @@ fun DownloadDialog(
             state = state,
             config = config,
             preferences = preferences,
+            draftUrl = draftUrl,
+            selectedXMediaKind = selectedXMediaKind,
+            onDraftUrlChange = onDraftUrlChange,
+            onXMediaKindChange = onXMediaKindChange,
             onPreferencesUpdate = onPreferencesUpdate,
             onPresetEdit = { type ->
                 when (type) {
@@ -350,6 +359,10 @@ private fun DownloadDialogContent(
     state: DownloadDialogViewModel.SheetState,
     config: Config,
     preferences: DownloadUtil.DownloadPreferences,
+    draftUrl: String = "",
+    selectedXMediaKind: XMediaKind? = null,
+    onDraftUrlChange: ((String) -> Unit)? = null,
+    onXMediaKindChange: ((XMediaKind?) -> Unit)? = null,
     onPreferencesUpdate: (DownloadUtil.DownloadPreferences) -> Unit,
     onPresetEdit: (DownloadType?) -> Unit,
     onActionPost: (Action) -> Unit,
@@ -376,6 +389,10 @@ private fun DownloadDialogContent(
                 if (inputUrl != null) {
                     InputUrlPage(
                         initialUrl = inputUrl,
+                        draftUrl = draftUrl,
+                        selectedXMediaKind = selectedXMediaKind,
+                        onDraftUrlChange = onDraftUrlChange,
+                        onXMediaKindChange = onXMediaKindChange,
                         config = config,
                         onConfigUpdate = {
                             Config.updatePreferences(newValue = it, oldValue = config)
@@ -439,6 +456,10 @@ private fun DownloadDialogContent(
 
             InputUrl -> {
                 InputUrlPage(
+                    draftUrl = draftUrl,
+                    selectedXMediaKind = selectedXMediaKind,
+                    onDraftUrlChange = onDraftUrlChange,
+                    onXMediaKindChange = onXMediaKindChange,
                     config = config,
                     onConfigUpdate = { Config.updatePreferences(newValue = it, oldValue = config) },
                     onActionPost = onActionPost,
@@ -493,6 +514,14 @@ fun FormatPage(
         )
 
     LaunchedEffect(state) { sheetState.show() }
+    var hasExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(sheetState.currentValue) {
+        if (sheetState.currentValue == ModalBottomSheetValue.Expanded) {
+            hasExpanded = true
+        } else if (hasExpanded && sheetState.currentValue == ModalBottomSheetValue.Hidden) {
+            onDismissRequest()
+        }
+    }
     val scope = rememberCoroutineScope()
     BackHandler { scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() } }
 

@@ -143,8 +143,13 @@ class QuickDownloadActivity : ComponentActivity() {
 
                     val selectionState =
                         viewModel.selectionStateFlow.collectAsStateWithLifecycle().value
+                    val draftUrl by viewModel.draftUrlFlow.collectAsStateWithLifecycle()
+                    val draftXMediaKind by
+                        viewModel.draftXMediaKindFlow.collectAsStateWithLifecycle()
 
-                    var showDialog by remember { mutableStateOf(false) }
+                    var showDialog by remember {
+                        mutableStateOf(sheetValue == SheetValue.Expanded)
+                    }
 
                     LaunchedEffect(sheetValue, selectionState, ownerGeneration) {
                         if (sheetValue == SheetValue.Expanded) {
@@ -168,6 +173,10 @@ class QuickDownloadActivity : ComponentActivity() {
                                 sheetState = sheetState,
                                 config = Config(),
                                 preferences = preferences,
+                                draftUrl = draftUrl,
+                                selectedXMediaKind = draftXMediaKind,
+                                onDraftUrlChange = viewModel::updateDraftUrl,
+                                onXMediaKindChange = viewModel::updateDraftXMediaKind,
                                 onPreferencesUpdate = { preferences = it },
                                 onActionPost = {
                                     if (isCurrentShare(ownerGeneration)) viewModel.postAction(it)

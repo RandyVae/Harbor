@@ -5,6 +5,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,9 +40,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
 import com.junkfood.seal.ui.common.AsyncImageImpl
+import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.toFileSizeText
-
-private const val AUDIO_REGEX = "\\.(mp3|aac|opus|m4a|flac|wav)"
 
 @Composable
 @Preview
@@ -74,7 +74,7 @@ fun MediaListItem(
     onLongClick: () -> Unit = {},
     onShowContextMenu: () -> Unit = {},
 ) {
-    val isAudio = videoPath.contains(Regex(AUDIO_REGEX))
+    val isAudio = FileUtil.classifyMediaPath(videoPath) == FileUtil.MediaCategory.AUDIO
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
     val isFileAvailable = videoFileSize != 0L
@@ -121,7 +121,7 @@ fun MediaListItem(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                if (author != "null")
+                if (author.isNotBlank() && author != "null")
                     Text(
                         modifier = Modifier.padding(top = 3.dp),
                         text = author,
@@ -167,14 +167,19 @@ fun MediaImage(
     isAudio: Boolean = false,
     contentDescription: String? = null,
 ) {
-    AsyncImageImpl(
-        modifier =
-            modifier
-                .height(90.dp)
-                .aspectRatio(if (!isAudio) 16f / 9f else 1f, matchHeightConstraintsFirst = true)
-                .clip(MaterialTheme.shapes.extraSmall),
-        model = imageModel,
-        contentDescription = contentDescription,
-        contentScale = ContentScale.Crop,
-    )
+    val thumbModifier =
+        modifier
+            .height(90.dp)
+            .aspectRatio(if (!isAudio) 16f / 9f else 1f, matchHeightConstraintsFirst = true)
+            .clip(MaterialTheme.shapes.extraSmall)
+    if (imageModel.isBlank()) {
+        Box(modifier = thumbModifier.background(MaterialTheme.colorScheme.surfaceContainerHighest))
+    } else {
+        AsyncImageImpl(
+            modifier = thumbModifier,
+            model = imageModel,
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+        )
+    }
 }

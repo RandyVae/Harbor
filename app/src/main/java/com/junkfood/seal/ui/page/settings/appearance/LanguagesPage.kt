@@ -47,8 +47,8 @@ import com.junkfood.seal.R
 import com.junkfood.seal.ui.component.BackButton
 import com.junkfood.seal.ui.component.PreferenceSingleChoiceItem
 import com.junkfood.seal.ui.component.PreferenceSubtitle
-import com.junkfood.seal.ui.component.PreferencesHintCard
-import com.junkfood.seal.ui.page.settings.about.weblate
+import androidx.core.os.ConfigurationCompat
+import androidx.compose.ui.platform.LocalConfiguration
 import com.junkfood.seal.ui.theme.SealTheme
 import com.junkfood.seal.util.LocaleLanguageCodeMap
 import com.junkfood.seal.util.PreferenceUtil
@@ -58,7 +58,11 @@ import java.util.Locale
 
 @Composable
 fun LanguagePage(onNavigateBack: () -> Unit = {}) {
-    val selectedLocale by remember { mutableStateOf(Locale.getDefault()) }
+    val configuration = LocalConfiguration.current
+    val selectedLocale =
+        remember(configuration) {
+            ConfigurationCompat.getLocales(configuration)[0] ?: Locale.getDefault()
+        }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val intent =
@@ -75,7 +79,7 @@ fun LanguagePage(onNavigateBack: () -> Unit = {}) {
         val defaultLocaleListCompat = LocaleListCompat.getDefault()
         val mLocaleSet = mutableSetOf<Locale>()
 
-        for (index in 0..defaultLocaleListCompat.size()) {
+        for (index in 0 until defaultLocaleListCompat.size()) {
             val locale = defaultLocaleListCompat[index]
             if (locale != null) {
                 mLocaleSet.add(locale)
@@ -165,16 +169,6 @@ private fun LanguagePageImpl(
         },
         content = {
             LazyColumn(modifier = Modifier, contentPadding = it) {
-                item {
-                    PreferencesHintCard(
-                        title = stringResource(R.string.translate),
-                        description = stringResource(R.string.translate_desc),
-                        icon = Icons.Outlined.Translate,
-                    ) {
-                        uriHandler.openUri(weblate)
-                    }
-                }
-
                 if (suggestedLocales.isNotEmpty()) {
 
                     item { PreferenceSubtitle(text = stringResource(id = R.string.suggested)) }

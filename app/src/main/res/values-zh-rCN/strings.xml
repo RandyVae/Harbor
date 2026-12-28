@@ -298,7 +298,7 @@
     <string name="clip_video_desc">在格式选择页面进行视频剪辑</string>
     <string name="clip_video_dialog_msg">该功能将使用 FFmpeg 以下载选定部分的视频，该功能仍处于试验阶段，剪辑不会完全准确，且并非所有格式都支持该功能，使用该功能时的下载速度将会显著减慢。</string>
     <string name="audio_format">音频格式</string>
-    <string name="auto_update_disabled_msg">Harbor 尚未配置自己的更新渠道，因此 %1$s 版本不能自动更新。</string>
+    <string name="auto_update_disabled_msg">Harbor 尚未配置自己的更新渠道，因此当前版本不能自动更新。</string>
     <string name="switch_to_github_builds">切换至 GitHub 版本</string>
     <string name="okay">好</string>
     <string name="got_it">好</string>

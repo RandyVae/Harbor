@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -85,81 +86,60 @@ fun NavigationDrawer(
     val scope = rememberCoroutineScope()
     val drawerOpenOrOpening = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
 
-    when (windowWidth) {
-        WindowWidthSizeClass.Compact,
-        WindowWidthSizeClass.Medium -> {
-            ModalNavigationDrawer(
-                // Material also gates scrim taps and swipe-to-close on this flag.
-                gesturesEnabled = gesturesEnabled || drawerOpenOrOpening,
-                drawerState = drawerState,
-                drawerContent = {
-                    ModalDrawerSheet(
-                        modifier = modifier.widthIn(max = 360.dp),
-                    ) {
-                        NavigationDrawerSheetContent(
-                            modifier = Modifier,
-                            currentRoute = currentRoute,
-                            showQuickSettings = showQuickSettings,
-                            onNavigateToRoute = onNavigateToRoute,
-                            onDismissRequest = onDismissRequest,
-                            footer = footer,
-                        )
-                    }
-                },
-                content = content,
-            )
-        }
-        WindowWidthSizeClass.Expanded -> {
-            ModalNavigationDrawer(
-                gesturesEnabled = drawerOpenOrOpening,
-                drawerState = drawerState,
-                drawerContent = {
-                    ModalDrawerSheet(
-                        modifier = modifier.widthIn(max = 360.dp),
-                    ) {
-                        NavigationDrawerSheetContent(
-                            modifier = Modifier,
-                            currentRoute = currentRoute,
-                            showQuickSettings = showQuickSettings,
-                            onNavigateToRoute = onNavigateToRoute,
-                            onDismissRequest = onDismissRequest,
-                            footer = footer,
-                        )
-                    }
-                },
+    val isExpanded = windowWidth == WindowWidthSizeClass.Expanded
+
+    ModalNavigationDrawer(
+        // Material also gates scrim taps and swipe-to-close on this flag.
+        gesturesEnabled =
+            if (isExpanded) drawerOpenOrOpening else (gesturesEnabled || drawerOpenOrOpening),
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet(
+                modifier = modifier.widthIn(max = 360.dp),
             ) {
-                Row {
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        modifier = Modifier.zIndex(1f),
+                NavigationDrawerSheetContent(
+                    modifier = Modifier,
+                    currentRoute = currentRoute,
+                    showQuickSettings = showQuickSettings,
+                    onNavigateToRoute = onNavigateToRoute,
+                    onDismissRequest = onDismissRequest,
+                    footer = footer,
+                )
+            }
+        },
+    ) {
+        Row(modifier = Modifier.fillMaxSize()) {
+            if (isExpanded) {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.zIndex(1f),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxHeight().systemBarsPadding().width(92.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Column(
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier.fillMaxHeight().systemBarsPadding().width(92.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+                        Spacer(Modifier.height(8.dp))
+                        IconButton(
+                            onClick = { scope.launch { drawerState.open() } },
+                            modifier = Modifier.align(Alignment.CenterHorizontally),
                         ) {
-                            Spacer(Modifier.height(8.dp))
-                            IconButton(
-                                onClick = { scope.launch { drawerState.open() } },
-                                modifier = Modifier.align(Alignment.CenterHorizontally),
-                            ) {
-                                Icon(
-                                    Icons.Outlined.Menu,
-                                    stringResource(R.string.show_navigation_drawer),
-                                )
-                            }
-                            Spacer(Modifier.weight(1f))
-                            NavigationRailContent(
-                                modifier = Modifier.verticalScroll(rememberScrollState()),
-                                currentTopDestination = currentTopDestination,
-                                onNavigateToRoute = onNavigateToRoute,
+                            Icon(
+                                Icons.Outlined.Menu,
+                                stringResource(R.string.show_navigation_drawer),
                             )
-                            Spacer(Modifier.weight(1f))
                         }
+                        Spacer(Modifier.weight(1f))
+                        NavigationRailContent(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            currentTopDestination = currentTopDestination,
+                            onNavigateToRoute = onNavigateToRoute,
+                        )
+                        Spacer(Modifier.weight(1f))
                     }
-                    Box(modifier = Modifier.weight(1f)) { content() }
                 }
             }
+            Box(modifier = Modifier.weight(1f).fillMaxHeight()) { content() }
         }
     }
 }

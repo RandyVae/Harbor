@@ -50,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TriStateCheckbox
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
@@ -62,6 +63,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +73,7 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -111,19 +114,29 @@ import org.koin.androidx.compose.koinViewModel
 
 fun DownloadedVideoInfo.filterByType(
     videoFilter: Boolean = false,
-    audioFilter: Boolean = true,
+    audioFilter: Boolean = false,
+    imageFilter: Boolean = false,
+    gifFilter: Boolean = false,
 ): Boolean {
-    return if (!(videoFilter || audioFilter)) true
-    else if (audioFilter) this.videoPath.contains(Regex(AUDIO_REGEX))
-    else !this.videoPath.contains(Regex(AUDIO_REGEX))
+    if (!videoFilter && !audioFilter && !imageFilter && !gifFilter) return true
+    return when (FileUtil.classifyMediaPath(this.videoPath)) {
+        FileUtil.MediaCategory.AUDIO -> audioFilter
+        FileUtil.MediaCategory.IMAGE -> imageFilter
+        FileUtil.MediaCategory.GIF -> gifFilter
+        FileUtil.MediaCategory.VIDEO -> videoFilter
+    }
 }
 
 fun DownloadedVideoInfo.filterSort(
     viewState: VideoListViewModel.VideoListViewState,
     filterSet: Set<String>,
 ): Boolean {
-    return filterByType(videoFilter = viewState.videoFilter, audioFilter = viewState.audioFilter) &&
-        filterByExtractor(filterSet.elementAtOrNull(viewState.activeFilterIndex))
+    return filterByType(
+        videoFilter = viewState.videoFilter,
+        audioFilter = viewState.audioFilter,
+        imageFilter = viewState.imageFilter,
+        gifFilter = viewState.gifFilter,
+    ) && filterByExtractor(filterSet.elementAtOrNull(viewState.activeFilterIndex))
 }
 
 fun DownloadedVideoInfo.filterByExtractor(extractor: String?): Boolean {
@@ -159,12 +172,12 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
 
     val fileSizeMap by
         viewModel.fileSizeMapFlow.collectAsStateWithLifecycle(initialValue = emptyMap())
-    val sheetState = rememberModalBottomSheetState(initialValue = ModalBottomSheetValue.Hidden)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val hostState = remember { SnackbarHostState() }
 
     var currentVideoInfo by remember { mutableStateOf(DownloadedVideoInfo()) }
 
-    var isSelectEnabled by remember { mutableStateOf(false) }
+    var isSelectEnabled by rememberSaveable { mutableStateOf(false) }
     var showRemoveMultipleItemsDialog by remember { mutableStateOf(false) }
 
     var showExportDialog by remember { mutableStateOf(false) }
@@ -187,6 +200,18 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                     onClick = { viewModel.clickVideoFilter() },
                     label = stringResource(id = R.string.video),
                 )
+
+                VideoFilterChip(
+                    selected = viewState.imageFilter,
+                    onClick = { viewModel.clickImageFilter() },
+                    label = stringResource(id = R.string.images),
+                )
+
+                VideoFilterChip(
+                    selected = viewState.gifFilter,
+                    onClick = { viewModel.clickGifFilter() },
+                    label = stringResource(id = R.string.gif),
+                )
                 if (filterSet.size > 1) {
                     VerticalDivider(
                         modifier =
@@ -208,7 +233,12 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
         }
     }
 
-    val selectedItemIds = remember(videoList, viewState) { mutableStateListOf<Int>() }
+    val selectedItemIds = remember { mutableStateListOf<Int>() }
+
+    LaunchedEffect(fullVideoList) {
+        val validIds = fullVideoList.mapTo(mutableSetOf()) { it.id }
+        selectedItemIds.removeAll { it !in validIds }
+    }
 
     LaunchedEffect(isSelectEnabled) {
         if (!isSelectEnabled) {
@@ -218,20 +248,38 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
     }
 
     val selectedVideoCount =
-        remember(selectedItemIds.size) {
+        remember(selectedItemIds.size, fullVideoList) {
             mutableIntStateOf(
-                videoList.count { info ->
+                fullVideoList.count { info ->
                     selectedItemIds.contains(info.id) &&
-                        info.filterByType(videoFilter = true, audioFilter = false)
+                        FileUtil.classifyMediaPath(info.videoPath) == FileUtil.MediaCategory.VIDEO
                 }
             )
         }
     val selectedAudioCount =
-        remember(selectedItemIds.size) {
+        remember(selectedItemIds.size, fullVideoList) {
             mutableIntStateOf(
-                videoList.count { info ->
+                fullVideoList.count { info ->
                     selectedItemIds.contains(info.id) &&
-                        info.filterByType(videoFilter = false, audioFilter = true)
+                        FileUtil.classifyMediaPath(info.videoPath) == FileUtil.MediaCategory.AUDIO
+                }
+            )
+        }
+    val selectedImageCount =
+        remember(selectedItemIds.size, fullVideoList) {
+            mutableIntStateOf(
+                fullVideoList.count { info ->
+                    selectedItemIds.contains(info.id) &&
+                        FileUtil.classifyMediaPath(info.videoPath) == FileUtil.MediaCategory.IMAGE
+                }
+            )
+        }
+    val selectedGifCount =
+        remember(selectedItemIds.size, fullVideoList) {
+            mutableIntStateOf(
+                fullVideoList.count { info ->
+                    selectedItemIds.contains(info.id) &&
+                        FileUtil.classifyMediaPath(info.videoPath) == FileUtil.MediaCategory.GIF
                 }
             )
         }
@@ -392,11 +440,50 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                             }
                         },
                     )
+                    val summaryText =
+                        buildList {
+                                if (selectedVideoCount.intValue > 0) {
+                                    add(
+                                        pluralStringResource(
+                                                R.plurals.video_count,
+                                                selectedVideoCount.intValue,
+                                            )
+                                            .format(selectedVideoCount.intValue)
+                                    )
+                                }
+                                if (selectedAudioCount.intValue > 0) {
+                                    add(
+                                        pluralStringResource(
+                                                R.plurals.audio_count,
+                                                selectedAudioCount.intValue,
+                                            )
+                                            .format(selectedAudioCount.intValue)
+                                    )
+                                }
+                                if (selectedImageCount.intValue > 0) {
+                                    add(
+                                        pluralStringResource(
+                                                R.plurals.image_count,
+                                                selectedImageCount.intValue,
+                                            )
+                                            .format(selectedImageCount.intValue)
+                                    )
+                                }
+                                if (selectedGifCount.intValue > 0) {
+                                    add(
+                                        pluralStringResource(
+                                                R.plurals.gif_count,
+                                                selectedGifCount.intValue,
+                                            )
+                                            .format(selectedGifCount.intValue)
+                                    )
+                                }
+                            }
+                            .joinToString(", ")
+                            .ifEmpty { pluralStringResource(R.plurals.item_count, 0).format(0) }
                     Text(
                         modifier = Modifier.weight(1f),
-                        text =
-                            stringResource(R.string.multiselect_item_count)
-                                .format(selectedVideoCount.intValue, selectedAudioCount.intValue),
+                        text = summaryText,
                         style = MaterialTheme.typography.labelLarge,
                     )
                     IconButton(
@@ -495,11 +582,7 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                                 onShowContextMenu = {
                                     view.slightHapticFeedback()
                                     currentVideoInfo = info
-                                    scope.launch {
-                                        showBottomSheet = true
-                                        delay(50)
-                                        sheetState.show()
-                                    }
+                                    showBottomSheet = true
                                 },
                             )
                         }

@@ -56,7 +56,11 @@ private const val TAG = "TaskLogPage"
 fun TaskLogPage(onNavigateBack: () -> Unit, taskHashCode: Int) {
     Log.d(TAG, "TaskLogPage: $taskHashCode")
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
-    val task = Downloader.mutableTaskList.values.find { it.hashCode() == taskHashCode } ?: return
+    val task = Downloader.mutableTaskList.values.find { it.hashCode() == taskHashCode }
+    if (task == null) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
     val clipboardManager = LocalClipboardManager.current
     var expandLog by remember { mutableStateOf(false) }
     Scaffold(
@@ -143,7 +147,9 @@ fun TaskLogPage(onNavigateBack: () -> Unit, taskHashCode: Int) {
     ) { paddings ->
         val scrollState = rememberScrollState()
         LaunchedEffect(key1 = scrollState.maxValue) {
-            scrollState.animateScrollTo(scrollState.maxValue)
+            if ((scrollState.maxValue - scrollState.value) < 240) {
+                scrollState.animateScrollTo(scrollState.maxValue)
+            }
         }
 
         Column(modifier = Modifier.padding(paddings).fillMaxSize().verticalScroll(scrollState)) {

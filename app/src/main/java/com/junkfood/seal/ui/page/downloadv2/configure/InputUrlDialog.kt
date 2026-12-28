@@ -97,6 +97,10 @@ import com.junkfood.seal.util.xPostUrlFromText
 fun InputUrlPage(
     modifier: Modifier = Modifier,
     initialUrl: String = "",
+    draftUrl: String = "",
+    selectedXMediaKind: XMediaKind? = null,
+    onDraftUrlChange: ((String) -> Unit)? = null,
+    onXMediaKindChange: ((XMediaKind?) -> Unit)? = null,
     config: Config,
     onConfigUpdate: (Config) -> Unit,
     onActionPost: (Action) -> Unit,
@@ -119,6 +123,10 @@ fun InputUrlPage(
     InputUrlPageImpl(
         modifier = modifier,
         initialUrl = initialUrl,
+        draftUrl = draftUrl,
+        selectedXMediaKind = selectedXMediaKind,
+        onDraftUrlChange = onDraftUrlChange,
+        onXMediaKindChange = onXMediaKindChange,
         urlListFromClipboard = urlList,
         savedLinks = savedLinks,
         onSaveLink = { savedLinks.add(it) },
@@ -149,24 +157,44 @@ private fun InputUrlPreview() {
 private fun InputUrlPageImpl(
     modifier: Modifier = Modifier,
     initialUrl: String = "",
+    draftUrl: String = "",
+    selectedXMediaKind: XMediaKind? = null,
+    onDraftUrlChange: ((String) -> Unit)? = null,
+    onXMediaKindChange: ((XMediaKind?) -> Unit)? = null,
     urlListFromClipboard: List<String>,
     savedLinks: List<String> = emptyList(),
     onSaveLink: (String) -> Unit = {},
     onRemoveSavedLink: (String) -> Unit = {},
     onActionPost: (Action) -> Unit,
 ) {
+    var localUrl by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
+    val url =
+        if (onDraftUrlChange != null) {
+            if (draftUrl.isNotEmpty() || initialUrl.isEmpty()) draftUrl else initialUrl
+        } else localUrl
+    val setUrl: (String) -> Unit = { next ->
+        if (onDraftUrlChange != null) onDraftUrlChange(next) else localUrl = next
+    }
+    LaunchedEffect(initialUrl) {
+        if (onDraftUrlChange != null && initialUrl.isNotEmpty() && draftUrl.isEmpty()) {
+            onDraftUrlChange(initialUrl)
+        }
+    }
 
-    var url by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSavedUrlDialog by remember { mutableStateOf(false) }
     val xPostUrl = remember(url) { xPostUrlFromText(url.trim()) }
-    var selectedXMediaKind by rememberSaveable(xPostUrl) { mutableStateOf<XMediaKind?>(null) }
+    var localXMediaKind by rememberSaveable(xPostUrl) { mutableStateOf<XMediaKind?>(null) }
+    val activeXMediaKind = if (onXMediaKindChange != null) selectedXMediaKind else localXMediaKind
+    val setXMediaKind: (XMediaKind?) -> Unit = { next ->
+        if (onXMediaKindChange != null) onXMediaKindChange(next) else localXMediaKind = next
+    }
     val isXStatus = xPostUrl != null
     val submit: () -> Unit = {
         if (url.isNotBlank()) {
             val normalizedUrl = xPostUrl ?: url.trim()
             if (isXStatus) {
-                onActionPost(mediaInputAction(normalizedUrl, selectedXMediaKind))
+                onActionPost(mediaInputAction(normalizedUrl, activeXMediaKind))
             } else {
                 onActionPost(mediaInputAction(normalizedUrl, null))
             }
@@ -181,7 +209,7 @@ private fun InputUrlPageImpl(
         )
         OutlinedTextField(
             value = url,
-            onValueChange = { url = it },
+            onValueChange = setUrl,
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 24.dp, end = 24.dp),
             label = { Text(stringResource(R.string.media_url)) },
             maxLines = 3,
@@ -189,7 +217,7 @@ private fun InputUrlPageImpl(
             keyboardActions = KeyboardActions(onGo = { submit() }),
             trailingIcon = {
                 if (url.isNotEmpty()) {
-                    ClearButton { url = "" }
+                    ClearButton { setUrl("") }
                 }
             },
         )
@@ -206,7 +234,7 @@ private fun InputUrlPageImpl(
                     item(key = "paste url") {
                         SuggestionChip(
                             modifier = Modifier.animateItem(),
-                            onClick = { url = urlListFromClipboard.first() },
+                            onClick = { setUrl(urlListFromClipboard.first()) },
                             label = { Text(stringResource(R.string.paste_msg)) },
                             icon = {
                                 Icon(
@@ -313,8 +341,8 @@ private fun InputUrlPageImpl(
                         ) {
                             mediaChoices.forEach { (mediaKind, label) ->
                                 androidx.compose.material3.FilterChip(
-                                    selected = selectedXMediaKind == mediaKind,
-                                    onClick = { selectedXMediaKind = mediaKind },
+                                    selected = activeXMediaKind == mediaKind,
+                                    onClick = { setXMediaKind(mediaKind) },
                                     label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                                 )
                             }
@@ -323,8 +351,8 @@ private fun InputUrlPageImpl(
                         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                             mediaChoices.forEachIndexed { index, (mediaKind, label) ->
                                 SegmentedButton(
-                                    selected = selectedXMediaKind == mediaKind,
-                                    onClick = { selectedXMediaKind = mediaKind },
+                                    selected = activeXMediaKind == mediaKind,
+                                    onClick = { setXMediaKind(mediaKind) },
                                     icon = {},
                                     shape =
                                         SegmentedButtonDefaults.itemShape(
