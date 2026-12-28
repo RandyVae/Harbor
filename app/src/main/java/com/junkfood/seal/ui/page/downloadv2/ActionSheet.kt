@@ -55,6 +55,7 @@ import com.junkfood.seal.R
 import com.junkfood.seal.download.FakeDownloaderV2
 import com.junkfood.seal.download.Task
 import com.junkfood.seal.download.Task.*
+import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
@@ -90,12 +91,21 @@ private fun ShareButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun PlayButton(
+    modifier: Modifier = Modifier,
+    mediaKind: XMediaKind? = null,
+    onClick: () -> Unit,
+) {
     ActionSheetPrimaryButton(
         modifier = modifier,
         containerColor = LocalFixedColorRoles.current.primaryFixed,
         contentColor = LocalFixedColorRoles.current.onPrimaryFixedVariant,
-        imageVector = Icons.Rounded.PlayArrow,
+        imageVector =
+            when (mediaKind) {
+                XMediaKind.IMAGE -> Icons.Outlined.Image
+                XMediaKind.GIF -> Icons.AutoMirrored.Outlined.OpenInNew
+                else -> Icons.Rounded.PlayArrow
+            },
         text = stringResource(R.string.open_file),
         onClick = onClick,
     )
@@ -297,15 +307,20 @@ fun LazyListScope.ActionButtons(
             }
         }
         is Completed -> {
-            item(key = "PlayButton") {
-                PlayButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.OpenFile(downloadState.filePath))
-                    onDismissRequest()
+            if (!downloadState.filePath.isNullOrBlank()) {
+                item(key = "PlayButton") {
+                    PlayButton(
+                        modifier = Modifier.animateItem(),
+                        mediaKind = viewState.mediaKind,
+                    ) {
+                        onActionPost(task, UiAction.OpenFile(downloadState.filePath))
+                        onDismissRequest()
+                    }
                 }
-            }
-            item(key = "ShareButton") {
-                ShareButton(modifier = Modifier.animateItem()) {
-                    onActionPost(task, UiAction.ShareFile(downloadState.filePath))
+                item(key = "ShareButton") {
+                    ShareButton(modifier = Modifier.animateItem()) {
+                        onActionPost(task, UiAction.ShareFile(downloadState.filePath))
+                    }
                 }
             }
         }
@@ -452,10 +467,15 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
                         task.timeCreated.toLocalizedString(),
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    Text(
-                        "${duration.toDurationText()} · ${fileSizeApprox.toFileSizeText()}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    val metaText =
+                        buildList {
+                                if (duration > 0) add(duration.toDurationText())
+                                if (fileSizeApprox > 0.0) add(fileSizeApprox.toFileSizeText())
+                            }
+                            .joinToString(" · ")
+                    if (metaText.isNotEmpty()) {
+                        Text(metaText, style = MaterialTheme.typography.bodySmall)
+                    }
                 },
                 leadingIcon = {
                     Icon(imageVector = Icons.Outlined.FileDownload, contentDescription = null)

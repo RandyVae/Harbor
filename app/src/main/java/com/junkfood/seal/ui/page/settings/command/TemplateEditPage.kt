@@ -37,7 +37,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -73,12 +75,14 @@ fun TemplateEditPage(onDismissRequest: () -> Unit, templateId: Int) {
     val scope = rememberCoroutineScope()
 
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val templates by PreferenceUtil.templateListStateFlow.collectAsStateWithLifecycle()
     val commandTemplate =
-        PreferenceUtil.templateListStateFlow.collectAsState().value.find { it.id == templateId }
-            ?: CommandTemplate(0, "", "")
+        templates.find { it.id == templateId } ?: CommandTemplate(0, "", "")
 
-    var templateText by remember { mutableStateOf(commandTemplate.template) }
-    var templateName by remember { mutableStateOf(commandTemplate.name) }
+    var templateText by
+        rememberSaveable(commandTemplate.id) { mutableStateOf(commandTemplate.template) }
+    var templateName by
+        rememberSaveable(commandTemplate.id) { mutableStateOf(commandTemplate.name) }
     val focusManager = LocalFocusManager.current
     val softwareKeyboardController = LocalSoftwareKeyboardController.current
     var isEditingShortcuts by remember { mutableStateOf(false) }

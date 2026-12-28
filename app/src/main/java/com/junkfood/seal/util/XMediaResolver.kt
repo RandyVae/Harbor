@@ -313,7 +313,14 @@ object XMediaResolver {
     }
 
     private fun JsonObject.videoPosterUrl(): String? {
-        val poster = this["video"]?.jsonObjectOrNull()?.get("poster")?.jsonPrimitive?.contentOrNull
+        val poster =
+            this["video"]?.jsonObjectOrNull()?.get("poster")?.jsonPrimitive?.contentOrNull
+                ?: this["animatedGif"]
+                    ?.jsonObjectOrNull()
+                    ?.get("poster")
+                    ?.jsonPrimitive
+                    ?.contentOrNull
+                ?: mediaDetails().firstNotNullOfOrNull { it.mediaUrl() }
         return poster?.let(::originalImageUrl)
     }
 

@@ -103,6 +103,14 @@ fun PlaylistSelectionPage(
         )
 
     LaunchedEffect(state) { sheetState.show() }
+    var hasExpanded by remember { mutableStateOf(false) }
+    LaunchedEffect(sheetState.currentValue) {
+        if (sheetState.currentValue == ModalBottomSheetValue.Expanded) {
+            hasExpanded = true
+        } else if (hasExpanded && sheetState.currentValue == ModalBottomSheetValue.Hidden) {
+            onDismissRequest()
+        }
+    }
     val scope = rememberCoroutineScope()
     val onBack: () -> Unit = {
         scope.launch { sheetState.hide() }.invokeOnCompletion { onDismissRequest() }

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,7 +49,11 @@ fun SealModalBottomSheet(
     properties: ModalBottomSheetProperties = ModalBottomSheetDefaults.properties,
     content: @Composable ColumnScope.() -> Unit = {},
 ) {
-    val screenHeight = LocalConfiguration.current.screenHeightDp.dp
+    val density = LocalDensity.current
+    val windowHeightPx = LocalWindowInfo.current.containerSize.height
+    val screenHeight =
+        if (windowHeightPx > 0) with(density) { windowHeightPx.toDp() }
+        else LocalConfiguration.current.screenHeightDp.dp
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val isCompactHeight = screenHeight < 560.dp
     val minTopClearance = if (isCompactHeight) statusBarTop + 32.dp else statusBarTop + 88.dp

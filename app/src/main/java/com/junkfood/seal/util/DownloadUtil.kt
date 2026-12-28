@@ -409,7 +409,7 @@ object DownloadUtil {
                 null,
                 OPEN_READONLY,
             )
-            .run {
+            .use { db ->
                 val projection =
                     arrayOf(
                         CookieScheme.HOST,
@@ -420,16 +420,17 @@ object DownloadUtil {
                         CookieScheme.SECURE,
                     )
                 val cookieList = mutableListOf<Cookie>()
-                query("cookies", projection, null, null, null, null, null).run {
-                    while (moveToNext()) {
-                        val expiry = getLong(getColumnIndexOrThrow(CookieScheme.EXPIRY))
-                        val name = getString(getColumnIndexOrThrow(CookieScheme.NAME))
-                        val value = getString(getColumnIndexOrThrow(CookieScheme.VALUE))
-                        val path = getString(getColumnIndexOrThrow(CookieScheme.PATH))
-                        val secure = getLong(getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
-                        val hostKey = getString(getColumnIndexOrThrow(CookieScheme.HOST))
+                db.query("cookies", projection, null, null, null, null, null).use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val expiry = cursor.getLong(cursor.getColumnIndexOrThrow(CookieScheme.EXPIRY))
+                        val name = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.NAME))
+                        val value = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.VALUE))
+                        val path = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.PATH))
+                        val secure = cursor.getLong(cursor.getColumnIndexOrThrow(CookieScheme.SECURE)) == 1L
+                        val hostKey = cursor.getString(cursor.getColumnIndexOrThrow(CookieScheme.HOST))
+                        if (hostKey.isNullOrBlank()) continue
 
-                        val host = if (hostKey[0] != '.') ".$hostKey" else hostKey
+                        val host = if (!hostKey.startsWith('.')) ".$hostKey" else hostKey
                         cookieList.add(
                             Cookie(
                                 domain = host,
@@ -441,9 +442,7 @@ object DownloadUtil {
                             )
                         )
                     }
-                    close()
                 }
-                close()
                 cookieList
             }
     }
@@ -1075,17 +1074,26 @@ object DownloadUtil {
         media: Task.TypeInfo.XMedia,
         paths: List<String>,
     ) {
+        val historyUrl =
+            if (!media.isDirectMedia && media.statusId.all(Char::isDigit) && media.statusId.isNotEmpty()) {
+                "https://x.com/i/status/${media.statusId}"
+            } else {
+                media.mediaUrl
+            }
         paths.forEach { savedPath ->
+            val thumbnail =
+                if (media.mediaKind == XMediaKind.IMAGE && !savedPath.startsWith("content://")) {
+                    savedPath
+                } else {
+                    media.thumbnailUrl.ifBlank { savedPath }
+                }
             DatabaseUtil.insertInfo(
                 DownloadedVideoInfo(
                     id = 0,
                     videoTitle = savedPath.getFileName(),
                     videoAuthor = media.author.ifBlank { "X" },
-                    videoUrl = media.mediaUrl,
-                    thumbnailUrl =
-                        media.thumbnailUrl.ifBlank {
-                            if (media.mediaKind == XMediaKind.IMAGE) media.mediaUrl else savedPath
-                        },
+                    videoUrl = historyUrl,
+                    thumbnailUrl = thumbnail,
                     videoPath = savedPath,
                     extractor = if (media.isDirectMedia) "Direct media" else "Twitter",
                 )

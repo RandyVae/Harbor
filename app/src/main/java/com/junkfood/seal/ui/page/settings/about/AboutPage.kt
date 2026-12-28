@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -71,6 +72,7 @@ fun AboutPage(
     //    val screenHeight = (configuration.screenHeightDp.toFloat() * screenDensity).roundToInt()
     //    val screenWidth = (configuration.screenWidthDp.toFloat() * screenDensity).roundToInt()
     var isAutoUpdateEnabled by remember { mutableStateOf(PreferenceUtil.isAutoUpdateEnabled()) }
+    var showUpdateUnavailableDialog by rememberSaveable { mutableStateOf(false) }
 
     val info = App.getVersionReport()
     val versionName = packageInfo.versionName
@@ -141,7 +143,10 @@ fun AboutPage(
                         isChecked = isAutoUpdateEnabled && UpdateUtil.isReleaseChannelConfigured,
                         isSwitchEnabled =
                             UpdateUtil.isReleaseChannelConfigured && !App.isFDroidBuild(),
-                        onClick = onNavigateToUpdatePage,
+                        onClick = {
+                            if (UpdateUtil.isReleaseChannelConfigured) onNavigateToUpdatePage()
+                            else showUpdateUnavailableDialog = true
+                        },
                         onChecked = {
                             isAutoUpdateEnabled = !isAutoUpdateEnabled
                             PreferenceUtil.updateValue(AUTO_UPDATE, isAutoUpdateEnabled)
@@ -170,6 +175,9 @@ fun AboutPage(
             }
         },
     )
+    if (showUpdateUnavailableDialog) {
+        AutoUpdateUnavailableDialog { showUpdateUnavailableDialog = false }
+    }
 }
 
 @Composable

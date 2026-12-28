@@ -10,6 +10,7 @@ import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.XMediaResolver
+import com.junkfood.seal.util.xPostUrlFromText
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
@@ -138,11 +139,33 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private val mSheetStateFlow: MutableStateFlow<SheetState> =
         MutableStateFlow(SheetState.InputUrl)
     private val mSheetValueFlow: MutableStateFlow<SheetValue> = MutableStateFlow(SheetValue.Hidden)
+    private val mDraftUrlFlow: MutableStateFlow<String> = MutableStateFlow("")
+    private val mDraftXMediaKindFlow: MutableStateFlow<XMediaKind?> = MutableStateFlow(null)
     private var requestGeneration = 0L
 
     val selectionStateFlow = mSelectionStateFlow.asStateFlow()
     val sheetStateFlow = mSheetStateFlow.asStateFlow()
     val sheetValueFlow = mSheetValueFlow.asStateFlow()
+    val draftUrlFlow = mDraftUrlFlow.asStateFlow()
+    val draftXMediaKindFlow = mDraftXMediaKindFlow.asStateFlow()
+
+    fun updateDraftUrl(url: String) {
+        val prevPost = xPostUrlFromText(mDraftUrlFlow.value.trim())
+        val nextPost = xPostUrlFromText(url.trim())
+        if (prevPost != nextPost) {
+            mDraftXMediaKindFlow.value = null
+        }
+        mDraftUrlFlow.value = url
+    }
+
+    fun updateDraftXMediaKind(kind: XMediaKind?) {
+        mDraftXMediaKindFlow.value = kind
+    }
+
+    private fun clearInputDraft() {
+        mDraftUrlFlow.value = ""
+        mDraftXMediaKindFlow.value = null
+    }
 
     private val sheetState
         get() = sheetStateFlow.value
@@ -168,6 +191,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun proceedWithUrls(action: Action.ProceedWithURLs) {
         cancel()
+        clearInputDraft()
         mSheetStateFlow.update { SheetState.Configure(action.urlList) }
     }
 
@@ -227,6 +251,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         preferences: DownloadUtil.DownloadPreferences,
     ) {
         cancel()
+        clearInputDraft()
         urlList.forEach { downloader.enqueue(Task(url = it, preferences = preferences)) }
         mSheetValueFlow.update { SheetValue.Hidden }
     }
@@ -363,6 +388,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         preferences: DownloadUtil.DownloadPreferences,
     ) {
         cancel()
+        clearInputDraft()
         val task =
             Task(
                 url = url,
@@ -375,6 +401,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun hideDialog() {
         cancel()
+        clearInputDraft()
         mSheetValueFlow.update { SheetValue.Hidden }
     }
 
@@ -382,8 +409,13 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         resetSelectionState()
         val urlList = action.urlList
         if (!urlList.isNullOrEmpty()) {
+            mDraftUrlFlow.value = urlList.first()
+            mDraftXMediaKindFlow.value = null
             mSheetStateFlow.update { SheetState.Configure(urlList) }
         } else {
+            if (mSheetValueFlow.value != SheetValue.Expanded) {
+                clearInputDraft()
+            }
             mSheetStateFlow.update { SheetState.InputUrl }
         }
         mSheetValueFlow.update { SheetValue.Expanded }
@@ -426,6 +458,7 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun finishLoadingRequest(generation: Long) {
         if (!isCurrentRequest(generation)) return
         requestGeneration += 1
+        clearInputDraft()
         mSheetValueFlow.update { SheetValue.Hidden }
     }
 

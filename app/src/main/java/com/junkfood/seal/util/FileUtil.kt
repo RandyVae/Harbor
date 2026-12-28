@@ -17,12 +17,77 @@ import com.junkfood.seal.R
 import java.io.File
 import okhttp3.internal.closeQuietly
 
-const val AUDIO_REGEX = "(mp3|aac|opus|m4a)$"
+const val AUDIO_REGEX = "\\.(mp3|aac|opus|m4a|flac|wav|ogg|oga)$"
+const val IMAGE_REGEX = "\\.(jpg|jpeg|png|webp|avif|heic|heif)$"
+const val GIF_REGEX = "\\.gif$"
 const val THUMBNAIL_REGEX = "\\.(jpg|png)$"
 const val SUBTITLE_REGEX = "\\.(lrc|vtt|srt|ass|json3|srv.|ttml)$"
 private const val PRIVATE_DIRECTORY_SUFFIX = ".Harbor"
 
 object FileUtil {
+    enum class MediaCategory {
+        VIDEO,
+        AUDIO,
+        IMAGE,
+        GIF,
+    }
+
+    private val AUDIO_EXT_REGEX = Regex(AUDIO_REGEX, RegexOption.IGNORE_CASE)
+    private val IMAGE_EXT_REGEX = Regex(IMAGE_REGEX, RegexOption.IGNORE_CASE)
+    private val GIF_EXT_REGEX = Regex(GIF_REGEX, RegexOption.IGNORE_CASE)
+
+    private val EXTENSION_MIME_TYPES =
+        mapOf(
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "png" to "image/png",
+            "webp" to "image/webp",
+            "gif" to "image/gif",
+            "avif" to "image/avif",
+            "heic" to "image/heic",
+            "heif" to "image/heic",
+            "mp4" to "video/mp4",
+            "m4v" to "video/mp4",
+            "mkv" to "video/x-matroska",
+            "webm" to "video/webm",
+            "mov" to "video/quicktime",
+            "avi" to "video/x-msvideo",
+            "ts" to "video/mp2t",
+            "3gp" to "video/3gpp",
+            "mp3" to "audio/mpeg",
+            "m4a" to "audio/mp4",
+            "aac" to "audio/aac",
+            "opus" to "audio/ogg",
+            "ogg" to "audio/ogg",
+            "oga" to "audio/ogg",
+            "flac" to "audio/flac",
+            "wav" to "audio/wav",
+        )
+
+    fun classifyMediaPath(path: String): MediaCategory {
+        val clean = path.substringBefore('?').substringBefore('#')
+        return when {
+            GIF_EXT_REGEX.containsMatchIn(clean) -> MediaCategory.GIF
+            IMAGE_EXT_REGEX.containsMatchIn(clean) -> MediaCategory.IMAGE
+            AUDIO_EXT_REGEX.containsMatchIn(clean) -> MediaCategory.AUDIO
+            else -> MediaCategory.VIDEO
+        }
+    }
+
+    internal fun resolveMimeTypeForPath(path: String, fallbackResolverType: String? = null): String {
+        val fileName = path.substringBefore('?').substringBefore('#').substringAfterLast('/', path)
+        val ext = fileName.substringAfterLast('.', "").lowercase()
+        EXTENSION_MIME_TYPES[ext]?.let { return it }
+        if (ext.isNotEmpty()) {
+            runCatching { MimeTypeMap.getSingleton()?.getMimeTypeFromExtension(ext) }
+                .getOrNull()
+                ?.let { return it }
+        }
+        return fallbackResolverType
+            ?.takeIf { it.isNotBlank() && it != "application/octet-stream" }
+            ?: "*/*"
+    }
+
     fun openFileFromResult(downloadResult: Result<List<String>>) {
         val filePaths = downloadResult.getOrNull()
         if (filePaths.isNullOrEmpty()) return
@@ -39,48 +104,56 @@ object FileUtil {
             }
             .onFailure { onFailureCallback(it) }
 
-    private fun createIntentForFile(path: String?): Intent? {
-        if (path == null) return null
+    private fun resolveFileUri(path: String?): Uri? {
+        if (path.isNullOrBlank()) return null
 
-        val uri =
-            path
-                .runCatching {
-                    DocumentFile.fromSingleUri(context, Uri.parse(path)).run {
-                        if (this?.exists() == true) {
-                            this.uri
-                        } else if (File(this@runCatching).exists()) {
-                            FileProvider.getUriForFile(
-                                context,
-                                context.getFileProvider(),
-                                File(this@runCatching),
-                            )
-                        } else null
-                    }
+        return path
+            .runCatching {
+                DocumentFile.fromSingleUri(context, Uri.parse(path)).run {
+                    if (this?.exists() == true) {
+                        this.uri
+                    } else if (File(this@runCatching).exists()) {
+                        FileProvider.getUriForFile(
+                            context,
+                            context.getFileProvider(),
+                            File(this@runCatching),
+                        )
+                    } else null
                 }
-                .getOrNull() ?: return null
+            }
+            .getOrNull()
+    }
 
-        return Intent().apply {
-            flags = Intent.FLAG_GRANT_READ_URI_PERMISSION
-            data = uri
+    private fun resolveMimeType(path: String, uri: Uri): String {
+        val resolverType = runCatching { context.contentResolver.getType(uri) }.getOrNull()
+        val displayName =
+            if (path.startsWith("content://")) {
+                runCatching { DocumentFile.fromSingleUri(context, uri)?.name }.getOrNull() ?: path
+            } else {
+                path
+            }
+        return resolveMimeTypeForPath(displayName, resolverType)
+    }
+
+    fun createIntentForOpeningFile(path: String?): Intent? {
+        val uri = resolveFileUri(path) ?: return null
+        val mimeType = resolveMimeType(path!!, uri)
+        return Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
         }
     }
 
-    fun createIntentForOpeningFile(path: String?): Intent? =
-        createIntentForFile(path)?.let {
-            it.apply {
-                action = (Intent.ACTION_VIEW)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
+    fun createIntentForSharingFile(path: String?): Intent? {
+        val uri = resolveFileUri(path) ?: return null
+        val mimeType = resolveMimeType(path!!, uri)
+        return Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            clipData = ClipData.newUri(context.contentResolver, null, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-
-    fun createIntentForSharingFile(path: String?): Intent? =
-        createIntentForFile(path)?.apply {
-            action = Intent.ACTION_SEND
-            putExtra(Intent.EXTRA_STREAM, data)
-            val mimeType = data?.let { context.contentResolver.getType(it) } ?: "media/*"
-            setDataAndType(this.data, mimeType)
-            clipData = ClipData(null, arrayOf(mimeType), ClipData.Item(data))
-        }
+    }
 
     fun Context.getFileProvider() = "$packageName.provider"
 
@@ -177,7 +250,7 @@ object FileUtil {
         return res
     }
 
-    fun clearTempFiles(downloadDir: File): Int {
+    fun clearStagingDir(downloadDir: File): Int {
         var count = 0
         val stagingDir = File(downloadDir, ".harbor-x-staging")
         if (stagingDir.exists()) {
@@ -185,6 +258,21 @@ object FileUtil {
                 if (it.isFile && it.delete()) count++ else if (it.isDirectory) it.delete()
             }
         }
+        return count
+    }
+
+    fun clearConfigTempFiles(configDir: File): Int {
+        var count = 0
+        configDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.name.startsWith("config") && file.name.endsWith(".txt")) {
+                if (file.delete()) count++
+            }
+        }
+        return count
+    }
+
+    fun clearTempFiles(downloadDir: File): Int {
+        var count = clearStagingDir(downloadDir)
         downloadDir.walkTopDown().forEach {
             if (it.isFile && !it.isHidden) {
                 if (it.delete()) count++

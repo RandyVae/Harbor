@@ -21,12 +21,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.google.accompanist.web.AccompanistWebChromeClient
 import com.google.accompanist.web.AccompanistWebViewClient
 import com.google.accompanist.web.WebView
 import com.google.accompanist.web.rememberWebViewState
-import com.google.android.material.R
 import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.USER_AGENT_STRING
 import com.junkfood.seal.util.connectWithDelimiter
@@ -91,7 +91,13 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
         modifier = Modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = { Text(webViewState.pageTitle.toString(), maxLines = 1) },
+                title = {
+                    Text(
+                        text = webViewState.pageTitle?.takeIf { it.isNotBlank() } ?: websiteUrl,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = { onDismissRequest() }) {
                         Icon(
@@ -102,7 +108,12 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                 },
                 actions = {
                     TextButton(onClick = onDismissRequest) {
-                        Text(text = stringResource(id = R.string.abc_action_mode_done))
+                        Text(
+                            text =
+                                stringResource(
+                                    id = androidx.appcompat.R.string.abc_action_mode_done
+                                )
+                        )
                     }
                 },
             )
@@ -142,6 +153,10 @@ fun WebViewPage(cookiesViewModel: CookiesViewModel, onDismissRequest: () -> Unit
                     }
                     cookieManager.setAcceptThirdPartyCookies(this, true)
                 }
+            },
+            onDispose = { webView ->
+                webView.stopLoading()
+                webView.destroy()
             },
         )
     }

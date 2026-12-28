@@ -70,6 +70,7 @@ fun CreditsPage(onNavigateBack: () -> Unit) {
 
     val creditsList =
         listOf(
+            Credit("Seal", GPL_V3, "https://github.com/JunkFood02/Seal"),
             Credit("yt-dlp", UNLICENSE, ytdlpUrl),
             Credit("Read You", GPL_V3, readYou),
             Credit("youtubedl-android", GPL_V3, youtubedlAndroidUrl),
@@ -116,7 +117,6 @@ fun CreditsPage(onNavigateBack: () -> Unit) {
                             Modifier.fillParentMaxWidth()
                                 .padding(horizontal = 12.dp, vertical = 12.dp)
                                 .clip(MaterialTheme.shapes.large)
-                                .clickable {}
                                 .clearAndSetSemantics {},
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                     ) {

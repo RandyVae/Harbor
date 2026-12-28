@@ -66,6 +66,7 @@ import com.junkfood.seal.ui.page.settings.network.NetworkPreferences
 import com.junkfood.seal.ui.page.settings.network.WebViewPage
 import com.junkfood.seal.ui.page.settings.troubleshooting.TroubleShootingPage
 import com.junkfood.seal.ui.page.videolist.VideoListPage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 
@@ -255,9 +256,10 @@ fun NavGraphBuilder.settingsGraph(
         }
         animatedComposable(Route.COOKIE_GENERATOR_WEBVIEW) {
             val cookiesViewModel: CookiesViewModel = org.koin.compose.koinInject()
+            val flushScope = rememberCoroutineScope()
             WebViewPage(cookiesViewModel = cookiesViewModel) {
                 onNavigateBack()
-                CookieManager.getInstance().flush()
+                flushScope.launch(Dispatchers.IO) { CookieManager.getInstance().flush() }
             }
         }
         animatedComposable(Route.TROUBLESHOOTING) {
