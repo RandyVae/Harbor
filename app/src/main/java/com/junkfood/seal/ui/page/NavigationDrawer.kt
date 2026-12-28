@@ -87,9 +87,8 @@ fun NavigationDrawer(
         WindowWidthSizeClass.Compact,
         WindowWidthSizeClass.Medium -> {
             ModalNavigationDrawer(
-                // Keep the drawer's horizontal drag recognizer out of the way while
-                // it is visible so Android's edge-back gesture can dismiss it cleanly.
-                gesturesEnabled = gesturesEnabled && !drawerState.isOpen,
+                // Material also gates scrim taps and swipe-to-close on this flag.
+                gesturesEnabled = gesturesEnabled || drawerState.isOpen,
                 drawerState = drawerState,
                 drawerContent = {
                     ModalDrawerSheet(drawerState = drawerState, modifier = modifier.width(360.dp)) {
@@ -177,7 +176,7 @@ fun NavigationDrawerSheetContent(
                 .verticalScroll(rememberScrollState())
                 .systemBarsPadding()
     ) {
-        Spacer(Modifier.height(72.dp))
+        Spacer(Modifier.height(16.dp))
         ProvideTextStyle(MaterialTheme.typography.labelLarge) {
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.download_queue)) },
