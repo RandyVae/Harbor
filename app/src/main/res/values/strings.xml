@@ -475,4 +475,8 @@
         <item quantity="one">%d image</item>
         <item quantity="other">%d images</item>
     </plurals>
+    <plurals name="gif_count">
+        <item quantity="one">%d GIF</item>
+        <item quantity="other">%d GIFs</item>
+    </plurals>
 </resources>

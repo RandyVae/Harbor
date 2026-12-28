@@ -8,15 +8,18 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -68,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -169,16 +173,16 @@ private fun InputUrlPageImpl(
         }
     }
 
-    Column(modifier = modifier.imePadding().verticalScroll(rememberScrollState())) {
+    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
         Header(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
             title = stringResource(R.string.new_task),
             icon = Icons.Outlined.Add,
         )
         OutlinedTextField(
             value = url,
             onValueChange = { url = it },
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 32.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, start = 24.dp, end = 24.dp),
             label = { Text(stringResource(R.string.media_url)) },
             maxLines = 3,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
@@ -190,99 +194,103 @@ private fun InputUrlPageImpl(
             },
         )
 
-        LazyRow(
-            modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            contentPadding = PaddingValues(horizontal = 32.dp),
-        ) {
-            if (urlListFromClipboard.isNotEmpty()) {
-                item(key = "paste url") {
-                    SuggestionChip(
-                        modifier = Modifier.animateItem(),
-                        onClick = { url = urlListFromClipboard.first() },
-                        label = { Text(stringResource(R.string.paste_msg)) },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPaste,
-                                contentDescription = null,
-                                modifier = Modifier.size(SuggestionChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-            }
-
-            if (urlListFromClipboard.size > 1) {
-                item(key = "paste multiple url") {
-                    SuggestionChip(
-                        modifier = Modifier.animateItem(),
-                        onClick = { showPasteDialog = true },
-                        label = {
-                            Text(
-                                stringResource(
-                                    R.string.select_multiple_link,
-                                    urlListFromClipboard.size,
+        val showQuickLinkRow =
+            urlListFromClipboard.isNotEmpty() || url.isNotBlank() || savedLinks.isNotEmpty()
+        if (showQuickLinkRow) {
+            LazyRow(
+                modifier = Modifier.padding(top = 8.dp).fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 24.dp),
+            ) {
+                if (urlListFromClipboard.isNotEmpty()) {
+                    item(key = "paste url") {
+                        SuggestionChip(
+                            modifier = Modifier.animateItem(),
+                            onClick = { url = urlListFromClipboard.first() },
+                            label = { Text(stringResource(R.string.paste_msg)) },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPaste,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SuggestionChipDefaults.IconSize),
                                 )
-                            )
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.ContentPasteGo,
-                                contentDescription = null,
-                                modifier = Modifier.size(SuggestionChipDefaults.IconSize),
-                            )
-                        },
-                    )
+                            },
+                        )
+                    }
                 }
-            }
 
-            item(key = "saved urls") {
-                val addToSavedLinks by remember {
-                    derivedStateOf { url.isNotBlank() && !savedLinks.contains(url) }
-                }
-                if (addToSavedLinks || savedLinks.isNotEmpty()) {
-                    SuggestionChip(
-                        modifier = Modifier.animateItem(),
-                        onClick = {
-                            if (addToSavedLinks) onSaveLink(url)
-                            else {
-                                showSavedUrlDialog = true
-                            }
-                        },
-                        label = {
-                            Row(modifier = Modifier.animateContentSize()) {
-                                if (addToSavedLinks) {
-                                    Text(
-                                        stringResource(
-                                            R.string.add_to,
-                                            stringResource(R.string.saved_urls),
-                                        )
+                if (urlListFromClipboard.size > 1) {
+                    item(key = "paste multiple url") {
+                        SuggestionChip(
+                            modifier = Modifier.animateItem(),
+                            onClick = { showPasteDialog = true },
+                            label = {
+                                Text(
+                                    stringResource(
+                                        R.string.select_multiple_link,
+                                        urlListFromClipboard.size,
                                     )
-                                } else {
-                                    Text(stringResource(R.string.saved_urls))
+                                )
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.ContentPasteGo,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SuggestionChipDefaults.IconSize),
+                                )
+                            },
+                        )
+                    }
+                }
+
+                item(key = "saved urls") {
+                    val addToSavedLinks by remember {
+                        derivedStateOf { url.isNotBlank() && !savedLinks.contains(url) }
+                    }
+                    if (addToSavedLinks || savedLinks.isNotEmpty()) {
+                        SuggestionChip(
+                            modifier = Modifier.animateItem(),
+                            onClick = {
+                                if (addToSavedLinks) onSaveLink(url)
+                                else {
+                                    showSavedUrlDialog = true
                                 }
-                            }
-                        },
-                        icon = {
-                            Icon(
-                                imageVector = Icons.Outlined.AddLink,
-                                contentDescription = null,
-                                modifier = Modifier.size(SuggestionChipDefaults.IconSize),
-                            )
-                        },
-                    )
+                            },
+                            label = {
+                                Row(modifier = Modifier.animateContentSize()) {
+                                    if (addToSavedLinks) {
+                                        Text(
+                                            stringResource(
+                                                R.string.add_to,
+                                                stringResource(R.string.saved_urls),
+                                            )
+                                        )
+                                    } else {
+                                        Text(stringResource(R.string.saved_urls))
+                                    }
+                                }
+                            },
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Outlined.AddLink,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(SuggestionChipDefaults.IconSize),
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }
 
         if (isXStatus) {
+            val largeText = LocalDensity.current.fontScale >= 1.3f
             Surface(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 12.dp),
                 shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                tonalElevation = 1.dp,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                Column(modifier = Modifier.fillMaxWidth().padding(14.dp)) {
                     Text(
                         text = stringResource(R.string.x_media_title),
                         style = MaterialTheme.typography.titleSmall,
@@ -297,18 +305,41 @@ private fun InputUrlPageImpl(
                     val mediaChoices: List<Pair<XMediaKind?, String>> =
                         listOf(null to stringResource(R.string.auto)) +
                             XMediaKind.entries.map { it to it.label() }
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        mediaChoices.forEachIndexed { index, (mediaKind, label) ->
-                            SegmentedButton(
-                                selected = selectedXMediaKind == mediaKind,
-                                onClick = { selectedXMediaKind = mediaKind },
-                                shape =
-                                    SegmentedButtonDefaults.itemShape(
-                                        index = index,
-                                        count = mediaChoices.size,
-                                    ),
-                                label = { Text(label, maxLines = 1, softWrap = false) },
-                            )
+                    if (largeText) {
+                        @OptIn(ExperimentalLayoutApi::class)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            mediaChoices.forEach { (mediaKind, label) ->
+                                androidx.compose.material3.FilterChip(
+                                    selected = selectedXMediaKind == mediaKind,
+                                    onClick = { selectedXMediaKind = mediaKind },
+                                    label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                                )
+                            }
+                        }
+                    } else {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            mediaChoices.forEachIndexed { index, (mediaKind, label) ->
+                                SegmentedButton(
+                                    selected = selectedXMediaKind == mediaKind,
+                                    onClick = { selectedXMediaKind = mediaKind },
+                                    icon = {},
+                                    shape =
+                                        SegmentedButtonDefaults.itemShape(
+                                            index = index,
+                                            count = mediaChoices.size,
+                                        ),
+                                    label = {
+                                        Text(
+                                            label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -317,14 +348,14 @@ private fun InputUrlPageImpl(
 
         Row(
             modifier =
-                Modifier.align(Alignment.End).padding(top = 24.dp).padding(horizontal = 32.dp)
+                Modifier.align(Alignment.End).padding(top = 16.dp, start = 24.dp, end = 24.dp)
         ) {
             OutlinedButtonWithIcon(
-                modifier = Modifier.padding(horizontal = 12.dp),
                 onClick = { onActionPost(Action.HideSheet) },
                 icon = Icons.Outlined.Cancel,
                 text = stringResource(R.string.cancel),
             )
+            Spacer(Modifier.width(12.dp))
             FilledButtonWithIcon(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
                 text = stringResource(if (isXStatus) R.string.download else R.string.proceed),

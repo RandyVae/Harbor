@@ -61,13 +61,15 @@ class App : Application() {
         MMKV.initialize(this)
 
         startKoin {
-            androidLogger()
+            if (BuildConfig.DEBUG) {
+                androidLogger()
+            }
             androidContext(this@App)
             modules(
                 module {
                     single<DownloaderV2> { DownloaderV2Impl(androidContext()) }
                     viewModel { DownloadDialogViewModel(downloader = get()) }
-                    viewModel { CookiesViewModel() }
+                    single { CookiesViewModel() }
                     viewModel { VideoListViewModel() }
                 }
             )
@@ -86,8 +88,20 @@ class App : Application() {
         clipboard = getSystemService()!!
         connectivityManager = getSystemService()!!
 
+        videoDownloadDir =
+            VIDEO_DIRECTORY.getString(
+                FileUtil.getExternalDownloadDirectoryPath()
+            )
+
+        audioDownloadDir = AUDIO_DIRECTORY.getString(File(videoDownloadDir, "Audio").absolutePath)
+        if (!PreferenceUtil.containsKey(COMMAND_DIRECTORY)) {
+            COMMAND_DIRECTORY.updateString(videoDownloadDir)
+        }
+        if (Build.VERSION.SDK_INT >= 26) NotificationUtil.createNotificationChannel()
+
         applicationScope.launch((Dispatchers.IO)) {
             try {
+                File(videoDownloadDir).mkdirs()
                 YoutubeDL.init(this@App)
                 FFmpeg.init(this@App)
                 Aria2c.init(this@App)
@@ -101,14 +115,6 @@ class App : Application() {
                 withContext(Dispatchers.Main) { startCrashReportActivity(th) }
             }
         }
-
-        videoDownloadDir = VIDEO_DIRECTORY.getString(getExternalDownloadDirectory().absolutePath)
-
-        audioDownloadDir = AUDIO_DIRECTORY.getString(File(videoDownloadDir, "Audio").absolutePath)
-        if (!PreferenceUtil.containsKey(COMMAND_DIRECTORY)) {
-            COMMAND_DIRECTORY.updateString(videoDownloadDir)
-        }
-        if (Build.VERSION.SDK_INT >= 26) NotificationUtil.createNotificationChannel()
 
         val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, e ->

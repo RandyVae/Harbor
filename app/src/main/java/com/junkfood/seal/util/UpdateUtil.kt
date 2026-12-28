@@ -33,15 +33,15 @@ object UpdateUtil {
 
     const val isReleaseChannelConfigured = false
 
-    private const val OWNER = "JunkFood02"
-    private const val REPO = "Seal"
+    private const val OWNER = "RandyVae"
+    private const val REPO = "Harbor"
     private const val ARM64 = "arm64-v8a"
     private const val ARM32 = "armeabi-v7a"
     private const val X86 = "x86"
     private const val X64 = "x86_64"
     private const val TAG = "UpdateUtil"
 
-    private val client = OkHttpClient()
+    private val client = NetworkUtil.sharedClient
     private val requestForLatestRelease =
         Request.Builder()
             .url("https://api.github.com/repos/${OWNER}/${REPO}/releases/latest")

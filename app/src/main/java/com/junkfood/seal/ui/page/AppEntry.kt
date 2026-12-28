@@ -82,7 +82,6 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
     val view = LocalView.current
     val windowWidth = LocalWindowWidthState.current
     val sheetState by dialogViewModel.sheetStateFlow.collectAsStateWithLifecycle()
-    val cookiesViewModel: CookiesViewModel = koinViewModel()
 
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val versionReport = App.packageInfo.versionName.toString()
@@ -176,7 +175,6 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
                     onNavigateTo = { route ->
                         navController.navigate(route = route) { launchSingleTop = true }
                     },
-                    cookiesViewModel = cookiesViewModel,
                 )
             }
 
@@ -194,7 +192,6 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
 fun NavGraphBuilder.settingsGraph(
     onNavigateBack: () -> Unit,
     onNavigateTo: (route: String) -> Unit,
-    cookiesViewModel: CookiesViewModel,
 ) {
     navigation(startDestination = Route.SETTINGS_PAGE, route = Route.SETTINGS) {
         animatedComposable(Route.DOWNLOAD_DIRECTORY) {
@@ -248,6 +245,7 @@ fun NavGraphBuilder.settingsGraph(
             }
         }
         animatedComposable(Route.COOKIE_PROFILE) {
+            val cookiesViewModel: CookiesViewModel = org.koin.compose.koinInject()
             CookieProfilePage(
                 cookiesViewModel = cookiesViewModel,
                 navigateToCookieGeneratorPage = { onNavigateTo(Route.COOKIE_GENERATOR_WEBVIEW) },
@@ -256,6 +254,7 @@ fun NavGraphBuilder.settingsGraph(
             }
         }
         animatedComposable(Route.COOKIE_GENERATOR_WEBVIEW) {
+            val cookiesViewModel: CookiesViewModel = org.koin.compose.koinInject()
             WebViewPage(cookiesViewModel = cookiesViewModel) {
                 onNavigateBack()
                 CookieManager.getInstance().flush()

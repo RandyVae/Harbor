@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.R
@@ -218,12 +219,19 @@ fun Title(imageModel: Any?, title: String, author: String, downloadState: Downlo
 
         Column(modifier = Modifier.height(IntrinsicSize.Min)) {
             Column(Modifier) {
-                Text(text = title, style = MaterialTheme.typography.titleSmall)
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Spacer(Modifier.height(2.dp))
                 Text(
                     text = author,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.weight(1f))
@@ -256,7 +264,7 @@ fun SheetContent(
         item {
             LazyRow(
                 modifier = Modifier.padding(top = 12.dp, bottom = 24.dp),
-                contentPadding = PaddingValues(horizontal = 4.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp),
             ) {
                 ActionButtons(
                     task = task,
@@ -436,7 +444,7 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
             Text(
                 stringResource(R.string.media_info),
                 style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+                modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
             )
             ActionSheetItem(
                 text = {
@@ -460,7 +468,12 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
                 val bitRateText = fmt.vbr.toBitrateText()
                 val codecText = fmt.vcodec?.substringBefore(delimiter = ".") ?: ""
 
-                val title = "${stringResource(R.string.video)} #$index: ${fmt.formatNote}"
+                val title =
+                    listOfNotNull(
+                            "${stringResource(R.string.video)} #$index",
+                            fmt.formatNote?.takeIf { it.isNotBlank() },
+                        )
+                        .joinToString(separator = ": ")
                 val details =
                     listOf(codecText, fmt.resolution, bitRateText, fileSizeText)
                         .filterNot { it.isNullOrBlank() }
@@ -488,7 +501,12 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
                 val bitRateText = fmt.abr.toBitrateText()
                 val codecText = fmt.acodec?.substringBefore(delimiter = ".") ?: ""
 
-                val title = "${stringResource(R.string.audio)} #$index: ${fmt.formatNote}"
+                val title =
+                    listOfNotNull(
+                            "${stringResource(R.string.audio)} #$index",
+                            fmt.formatNote?.takeIf { it.isNotBlank() },
+                        )
+                        .joinToString(separator = ": ")
                 val details =
                     listOf(codecText, bitRateText, fileSizeText)
                         .filterNot { it.isBlank() }
@@ -508,7 +526,12 @@ fun ActionSheetInfo(modifier: Modifier = Modifier, task: Task, viewState: ViewSt
             ActionSheetItem(
                 text = {
                     Text(text = extractorKey, style = MaterialTheme.typography.titleSmall)
-                    Text(text = url, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = url,
+                        style = MaterialTheme.typography.bodySmall,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
                 leadingIcon = { Icon(imageVector = Icons.Outlined.Link, contentDescription = null) },
             )

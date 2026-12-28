@@ -394,10 +394,11 @@ private fun FormatPageImpl(
         modifier = modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
                 title = {
                     Text(
                         text = stringResource(R.string.format_selection),
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 },
                 scrollBehavior = scrollBehavior,
@@ -426,7 +427,6 @@ private fun FormatPageImpl(
                             )
                         )
                     },
-                    modifier = Modifier.padding(12.dp),
                     icon = {
                         Icon(
                             imageVector = Icons.Outlined.FileDownload,

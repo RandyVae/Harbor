@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
@@ -33,7 +34,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.theme.SealTheme
@@ -54,10 +58,89 @@ fun SelectionGroupRow(
     }
 }
 
+@Composable
+fun DistributedSelectionGroupRow(
+    modifier: Modifier = Modifier,
+    itemSpacing: Dp = 6.dp,
+    lineSpacing: Dp = 6.dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        content = content,
+        modifier = modifier.fillMaxWidth().selectableGroup(),
+    ) { measurables, constraints ->
+        if (measurables.isEmpty()) {
+            return@Layout layout(0, 0) {}
+        }
+        val hGap = itemSpacing.roundToPx()
+        val vGap = lineSpacing.roundToPx()
+        val maxW = constraints.maxWidth
+        val intrinsicWidths =
+            measurables.map { it.maxIntrinsicWidth(Int.MAX_VALUE).coerceAtLeast(0).coerceAtMost(maxW) }
+
+        val rows = mutableListOf<MutableList<Int>>()
+        var currentRow = mutableListOf<Int>()
+        var currentRowWidth = 0
+        for (i in measurables.indices) {
+            val iw = intrinsicWidths[i]
+            if (currentRow.isEmpty() || currentRowWidth + hGap + iw <= maxW) {
+                if (currentRow.isNotEmpty()) currentRowWidth += hGap
+                currentRow.add(i)
+                currentRowWidth += iw
+            } else {
+                rows.add(currentRow)
+                currentRow = mutableListOf(i)
+                currentRowWidth = iw
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            rows.add(currentRow)
+        }
+
+        val placedRows =
+            rows.map { row ->
+                val naturalSum = row.sumOf { intrinsicWidths[it] } + hGap * (row.size - 1)
+                val slack = (maxW - naturalSum).coerceAtLeast(0)
+                val baseExtra = slack / row.size
+                val rem = slack % row.size
+                row.mapIndexed { pos, idx ->
+                    val targetW =
+                        (intrinsicWidths[idx] + baseExtra + if (pos < rem) 1 else 0).coerceAtMost(
+                            maxW
+                        )
+                    measurables[idx].measure(
+                        Constraints(
+                            minWidth = targetW,
+                            maxWidth = targetW,
+                            minHeight = 0,
+                            maxHeight = constraints.maxHeight,
+                        )
+                    )
+                }
+            }
+
+        val rowHeights = placedRows.map { row -> row.maxOf { it.height } }
+        val totalHeight = rowHeights.sum() + vGap * (rows.size - 1).coerceAtLeast(0)
+        layout(maxW, totalHeight) {
+            var y = 0
+            placedRows.forEachIndexed { rowIndex, rowPlaceables ->
+                val rowHeight = rowHeights[rowIndex]
+                var x = 0
+                rowPlaceables.forEach { placeable ->
+                    val yOffset = (rowHeight - placeable.height) / 2
+                    placeable.placeRelative(x, y + yOffset)
+                    x += placeable.width + hGap
+                }
+                y += rowHeight + vGap
+            }
+        }
+    }
+}
+
 class SelectionGroupScope(rowScope: RowScope) : RowScope by rowScope
 
 @Composable
-fun SelectionGroupScope.SelectionGroupItem(
+fun SelectionGroupItem(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -89,6 +172,31 @@ fun SelectionGroupScope.SelectionGroupItem(
             ProvideTextStyle(MaterialTheme.typography.labelLarge) { content.invoke(this) }
         }
     }
+}
+
+@Composable
+fun SelectionGroupScope.SelectionGroupItem(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    shape: Shape = SelectionGroupDefaults.shape(selected),
+    colors: SelectionGroupItemColors = SelectionGroupDefaults.colors(),
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+    content: @Composable RowScope.() -> Unit,
+) {
+    com.junkfood.seal.ui.component.SelectionGroupItem(
+        selected = selected,
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        shape = shape,
+        colors = colors,
+        interactionSource = interactionSource,
+        contentPadding = contentPadding,
+        content = content,
+    )
 }
 
 object SelectionGroupDefaults {

@@ -430,6 +430,9 @@
     <plurals name="video_count">
         <item quantity="other">%d 个视频</item>
     </plurals>
+    <plurals name="gif_count">
+        <item quantity="other">%d 张动图</item>
+    </plurals>
     <string name="custom_format_selection_desc">选择格式和字幕并进一步定制</string>
     <string name="task_added">已添加任务到队列</string>
     <string name="you_ll_find_your_downloads_here">复制链接，自动开始下载</string>

@@ -5,6 +5,26 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.1.1] - 2026-12-28
+
+### Changed
+
+- **Bottom sheet spacing & polish**: Cap `SealModalBottomSheet` height to keep generous top clearance above the sheet (`statusBar + 88dp` on portrait phones, `78%` max height ratio, `640dp` max width), compact the `Header` into a `36dp` icon badge with `titleLarge` SemiBold typography, align New Download Task controls on a single `24dp` gutter, switch `X media` options to `FlowRow` `FilterChip`s at `fontScale >= 1.3`, lift inner sheet cards to `surfaceContainerHigh`, remove redundant `imePadding()`, align `ExpandableTitle` and `ActionSheet` gutters, add `SizeTransform` across sheet state transitions, and replace the M2 `NavigationBarSpacer` dead layout and debug preview.
+- **Home screen visual refinement**: Fix the mismatched status-bar background strip by keeping `Scaffold` full-bleed, make system navigation bars fully transparent without contrast scrims, unify the header menu icon, clipboard card, filter bar, summary header, and queue cards on a `20dp` grid (`16dp` at `fontScale >= 1.3`) with a consistent `14dp` vertical rhythm via `DistributedSelectionGroupRow` (wrapping cleanly across rows at large font scales), initialize `showDialog` from current sheet state, hide the empty quick-link row in `InputUrlDialog` when no link chips apply, increase `Preset`/`Custom` card spacing to `10dp`, drop extra FAB padding, move the empty state to a balanced upper-center position, give `SubHeader` a visible `surfaceContainerLow` background in light theme, unify card corner radii and corner badge insets (`8dp`), localize `gif_count` plurals, and remove the semantics override hiding the clipboard switch status from TalkBack.
+
+### Fixed
+
+- Fix `Video #1: null` / `Audio #1: null` labels in the task action sheet when `formatNote` is absent.
+- Recompute stable task IDs when enqueuing playlist selections with updated preferences.
+- Add `PendingIntent.FLAG_UPDATE_CURRENT` on progress notification cancel intents.
+- Update `UpdateUtil` repository owner/name constants to `RandyVae/Harbor`.
+
+### Performance
+
+- **Startup**: Disable Koin logger in release builds, defer `mkdirs()` off the main thread, lazily initialize Room in `DatabaseUtil`, switch `templateListStateFlow` to `SharingStarted.Lazily` and remove blocking `getTemplate()` calls from `ConfigurePage`, avoid eager `CookiesViewModel` creation at launch, skip `setLanguage` when following system default, and ship ART `baseline-prof.txt` rules.
+- **Downloads & resolution**: Introduce `NetworkUtil.sharedClient` connection pooling shared across `XMediaResolver`, `DownloadUtil`, `AutoMediaProbe`, and `UpdateUtil`; add a 60-second in-memory cache and tighter failover timeouts (`4s`/`7s`/`9s`) in `XMediaResolver`; tighten `AutoMediaProbe` timeouts; pass `--no-warnings` to yt-dlp metadata fetches; increase direct image streaming buffer to `128 KB`.
+- **Runtime smoothness**: Isolate `CollapsibleHeaderSpacer` in the layout phase with `derivedStateOf` for the header divider to avoid full-page recompositions during scroll; throttle UI progress updates (`100ms`) and notification IPC updates (`500ms`) via `ProgressThrottle`.
+
 ## [Harbor 2.1.0] - 2026-12-28
 
 ### Security

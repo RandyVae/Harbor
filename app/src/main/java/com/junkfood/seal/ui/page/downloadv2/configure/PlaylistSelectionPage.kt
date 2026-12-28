@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import com.junkfood.seal.R
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.TaskFactory
+import com.junkfood.seal.download.withStableId
 import com.junkfood.seal.ui.common.HapticFeedback.slightHapticFeedback
 import com.junkfood.seal.ui.component.PlaylistItem
 import com.junkfood.seal.ui.component.SealModalBottomSheet
@@ -151,7 +152,11 @@ fun PlaylistSelectionPage(
                 onDownload = {
                     val preferences = preferences.copy(extractAudio = it == Audio)
                     taskList
-                        .map { it.copy(task = it.task.copy(preferences = preferences)) }
+                        .map {
+                            it.copy(
+                                task = it.task.copy(preferences = preferences).withStableId()
+                            )
+                        }
                         .forEach(downloader::enqueue)
                     onDismissConfigurationSheet()
                     onBack()
@@ -246,6 +251,7 @@ fun PlaylistSelectionPageImpl(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             TopAppBar(
+                windowInsets = androidx.compose.foundation.layout.WindowInsets(0),
                 title = {
                     Text(
                         text =
@@ -254,7 +260,7 @@ fun PlaylistSelectionPageImpl(
                             else
                                 stringResource(id = R.string.selected_item_count)
                                     .format(selectedItems.size),
-                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                        style = MaterialTheme.typography.titleLarge,
                     )
                 },
                 navigationIcon = {

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
@@ -17,6 +18,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -31,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.ModalBottomSheetValue
@@ -82,6 +85,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -133,6 +137,7 @@ import com.junkfood.seal.util.FORMAT_SELECTION
 import com.junkfood.seal.util.PreferenceStrings
 import com.junkfood.seal.util.PreferenceUtil
 import com.junkfood.seal.util.PreferenceUtil.getBoolean
+import com.junkfood.seal.util.PreferenceUtil.getInt
 import com.junkfood.seal.util.PreferenceUtil.updateBoolean
 import com.junkfood.seal.util.PreferenceUtil.updateInt
 import com.junkfood.seal.util.SUBTITLE
@@ -298,14 +303,15 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
             style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier =
-                Modifier.padding(vertical = 16.dp, horizontal = 20.dp)
+                Modifier.padding(vertical = 16.dp, horizontal = 24.dp)
                     .fillMaxWidth()
+                    .heightIn(max = 200.dp)
                     .verticalScroll(rememberScrollState()),
             maxLines = 20,
             overflow = TextOverflow.Clip,
         )
 
-        Row(modifier = Modifier) {
+        Row(modifier = Modifier.padding(horizontal = 24.dp)) {
             FilledTonalButton(onClick = { onActionPost(state.action) }) {
                 Text(stringResource(R.string.retry))
             }
@@ -354,6 +360,7 @@ private fun DownloadDialogContent(
         label = "",
         transitionSpec = {
             materialSharedAxisX(initialOffsetX = { it / 4 }, targetOffsetX = { -it / 4 })
+                .using(SizeTransform(clip = false))
         },
     ) { state ->
         when (state) {
@@ -422,10 +429,11 @@ private fun DownloadDialogContent(
             }
 
             is Loading -> {
-                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 120.dp)) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(200.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
                 }
             }
 
@@ -552,9 +560,16 @@ private fun ConfigurePage(
     var showTemplateSelectionDialog by remember { mutableStateOf(false) }
     var showTemplateCreatorDialog by remember { mutableStateOf(false) }
     var showTemplateEditorDialog by remember { mutableStateOf(false) }
-    val template by
-        remember(showTemplateCreatorDialog, showTemplateSelectionDialog, showTemplateEditorDialog) {
-            mutableStateOf(PreferenceUtil.getTemplate())
+    val templates by PreferenceUtil.templateListStateFlow.collectAsStateWithLifecycle()
+    val template =
+        remember(templates) {
+            templates.find { it.id == TEMPLATE_ID.getInt() }
+                ?: templates.firstOrNull()
+                ?: com.junkfood.seal.database.objects.CommandTemplate(
+                    id = 0,
+                    name = "",
+                    template = "",
+                )
         }
 
     LaunchedEffect(selectedType) {
@@ -870,7 +885,7 @@ fun ExpandableTitle(
                     contentDescription = null,
                     modifier = Modifier.size(20.dp),
                 )
-                Spacer(modifier = Modifier.width(32.dp))
+                Spacer(modifier = Modifier.width(20.dp))
             }
             AnimatedVisibility(expanded) {
                 Column {
@@ -906,7 +921,7 @@ private fun SingleChoiceItem(
     val color by
         animateColorAsState(
             if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow,
+            else MaterialTheme.colorScheme.surfaceContainerHigh,
             label = "",
         )
 
@@ -915,7 +930,7 @@ private fun SingleChoiceItem(
         onClick = onClick,
         color = color,
         shape = RoundedCornerShape(corner),
-        modifier = modifier.padding(vertical = 4.dp).run { if (!enabled) alpha(0.32f) else this },
+        modifier = modifier.padding(vertical = 5.dp).run { if (!enabled) alpha(0.32f) else this },
         enabled = enabled,
     ) {
         Row(
@@ -931,7 +946,7 @@ private fun SingleChoiceItem(
                 Text(
                     text = desc,
                     style = MaterialTheme.typography.bodySmall,
-                    minLines = 2,
+                    minLines = 1,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(start = 32.dp),
@@ -944,17 +959,26 @@ private fun SingleChoiceItem(
 
 @Composable
 internal fun Header(modifier: Modifier = Modifier, icon: ImageVector, title: String) {
-    Column(modifier = modifier) {
-        Icon(
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-            imageVector = icon,
-            contentDescription = null,
-        )
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Surface(
+            modifier = Modifier.size(36.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    modifier = Modifier.size(18.dp),
+                    imageVector = icon,
+                    contentDescription = null,
+                )
+            }
+        }
         Text(
             text = title,
-            style = MaterialTheme.typography.headlineSmall,
-            modifier =
-                Modifier.align(Alignment.CenterHorizontally).padding(top = 16.dp, bottom = 8.dp),
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(top = 10.dp, bottom = 6.dp),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,

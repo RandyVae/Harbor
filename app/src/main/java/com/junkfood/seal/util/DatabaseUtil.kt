@@ -16,8 +16,10 @@ import kotlinx.coroutines.launch
 
 object DatabaseUtil {
     private const val DATABASE_NAME = "app_database"
-    private val db = Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).build()
-    private val dao = db.videoInfoDao()
+    private val db: AppDatabase by lazy {
+        Room.databaseBuilder(context, AppDatabase::class.java, DATABASE_NAME).build()
+    }
+    private val dao by lazy { db.videoInfoDao() }
 
     fun insertInfo(vararg infoList: DownloadedVideoInfo) {
         applicationScope.launch(Dispatchers.IO) {
@@ -26,7 +28,7 @@ object DatabaseUtil {
     }
 
     init {
-        applicationScope.launch {
+        applicationScope.launch(Dispatchers.IO) {
             getTemplateFlow().collect {
                 if (it.isEmpty()) PreferenceUtil.initializeTemplateSample()
             }
