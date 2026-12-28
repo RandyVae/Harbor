@@ -26,4 +26,25 @@ class AutoClipboardTest {
     fun regularPostUsesSavedDownloadPreset() {
         assertNull(autoClipboardXMediaKind("https://x.com/user/status/42"))
     }
+
+    @Test
+    fun ignoresMediaNamesInsideTrackingParameters() {
+        assertNull(autoClipboardXMediaKind("https://x.com/user/status/42?ref=/photo/1"))
+    }
+
+    @Test
+    fun pastedPostsAndDirectLinksUseDetectionUnlessOverridden() {
+        val post = "https://x.com/user/status/42"
+        for (link in
+            listOf(post, "https://example.org/loop.gif", "https://example.org/photo.jpg")) {
+            assertEquals(
+                DownloadDialogViewModel.Action.DetectMedia(link),
+                mediaInputAction(link, null),
+            )
+        }
+        assertEquals(
+            DownloadDialogViewModel.Action.DownloadXMedia(post, XMediaKind.IMAGE),
+            mediaInputAction(post, XMediaKind.IMAGE),
+        )
+    }
 }

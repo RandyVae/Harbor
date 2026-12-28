@@ -729,156 +729,168 @@ object DownloadUtil {
             val pathBuilder = StringBuilder()
             val outputBuilder = StringBuilder()
 
-            val result = request
-                .apply {
-                    addOption("--no-mtime")
-                    if (captureXOutput) {
-                        // The post title may differ from the sanitized, trimmed and merged filename.
-                        addOption("--print", "after_move:${X_PATH_MARKER}%(filepath)s")
-                        addOption("--progress")
-                        addOption("--no-simulate")
-                    }
-                    //                addOption("-v")
-                    if (cookies) {
-                        enableCookies(userAgentString)
-                    }
-                    if (restrictFilenames) {
-                        addOption("--restrict-filenames")
-                    }
-                    if (proxy) {
-                        enableProxy(proxyUrl)
-                    }
-                    if (forceIpv4) {
-                        addOption("-4")
-                    }
-                    if (debug) {
-                        addOption("-v")
-                    }
-                    if (useDownloadArchive) {
-                        val archiveFile = context.getArchiveFile()
-                        val archiveFileContent = archiveFile.readText()
-                        if (archiveFileContent.contains("${videoInfo.extractor} ${videoInfo.id}")) {
-                            return Result.failure(
-                                YoutubeDLException(
-                                    context.getString(R.string.download_archive_error)
+            val result =
+                request
+                    .apply {
+                        addOption("--no-mtime")
+                        if (captureXOutput) {
+                            // The post title may differ from the sanitized, trimmed and merged
+                            // filename.
+                            addOption("--print", "after_move:${X_PATH_MARKER}%(filepath)s")
+                            addOption("--progress")
+                            addOption("--no-simulate")
+                        }
+                        //                addOption("-v")
+                        if (cookies) {
+                            enableCookies(userAgentString)
+                        }
+                        if (restrictFilenames) {
+                            addOption("--restrict-filenames")
+                        }
+                        if (proxy) {
+                            enableProxy(proxyUrl)
+                        }
+                        if (forceIpv4) {
+                            addOption("-4")
+                        }
+                        if (debug) {
+                            addOption("-v")
+                        }
+                        if (useDownloadArchive) {
+                            val archiveFile = context.getArchiveFile()
+                            val archiveFileContent = archiveFile.readText()
+                            if (
+                                archiveFileContent.contains(
+                                    "${videoInfo.extractor} ${videoInfo.id}"
                                 )
+                            ) {
+                                return Result.failure(
+                                    YoutubeDLException(
+                                        context.getString(R.string.download_archive_error)
+                                    )
+                                )
+                            } else {
+                                useDownloadArchive()
+                            }
+                        }
+
+                        if (rateLimit && maxDownloadRate.isNumberInRange(1, 1000000)) {
+                            addOption("-r", "${maxDownloadRate}K")
+                        }
+
+                        if (playlistItem != 0 && downloadPlaylist) {
+                            addOption("--playlist-items", playlistItem)
+                            if (subdirectoryPlaylistTitle && !videoInfo.playlist.isNullOrEmpty()) {
+                                outputBuilder.append(PLAYLIST_TITLE_SUBDIRECTORY_PREFIX)
+                            }
+                            //                    addOption("--compat-options",
+                            // "no-youtube-unavailable-videos")
+                        } else {
+                            addOption("--no-playlist")
+                        }
+                        xVideoFilenameLimit(isXStatusUrl)?.let { filenameLimit ->
+                            addOption("--trim-filenames", filenameLimit)
+                        }
+
+                        if (aria2c) {
+                            enableAria2c()
+                        } else if (concurrentFragments > 1) {
+                            addOption(
+                                "--concurrent-fragments",
+                                xVideoConcurrentFragments(isXStatusUrl, concurrentFragments),
+                            )
+                        }
+
+                        if (extractAudio || (videoInfo.vcodec == "none")) {
+                            if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
+                            else pathBuilder.append(audioDownloadDir)
+                            addOptionsForAudioDownloads(
+                                id = videoInfo.id,
+                                preferences = downloadPreferences,
+                                playlistUrl = playlistUrl,
                             )
                         } else {
-                            useDownloadArchive()
+                            if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
+                            else pathBuilder.append(videoDownloadDir)
+                            addOptionsForVideoDownloads(
+                                downloadPreferences,
+                                isXStatusUrl = isXStatusUrl,
+                            )
                         }
-                    }
-
-                    if (rateLimit && maxDownloadRate.isNumberInRange(1, 1000000)) {
-                        addOption("-r", "${maxDownloadRate}K")
-                    }
-
-                    if (playlistItem != 0 && downloadPlaylist) {
-                        addOption("--playlist-items", playlistItem)
-                        if (subdirectoryPlaylistTitle && !videoInfo.playlist.isNullOrEmpty()) {
-                            outputBuilder.append(PLAYLIST_TITLE_SUBDIRECTORY_PREFIX)
+                        if (sponsorBlock) {
+                            addOption("--sponsorblock-remove", sponsorBlockCategory)
                         }
-                        //                    addOption("--compat-options",
-                        // "no-youtube-unavailable-videos")
-                    } else {
-                        addOption("--no-playlist")
-                    }
-                    xVideoFilenameLimit(isXStatusUrl)?.let { filenameLimit ->
-                        addOption("--trim-filenames", filenameLimit)
-                    }
 
-                    if (aria2c) {
-                        enableAria2c()
-                    } else if (concurrentFragments > 1) {
-                        addOption(
-                            "--concurrent-fragments",
-                            xVideoConcurrentFragments(isXStatusUrl, concurrentFragments),
-                        )
-                    }
+                        if (createThumbnail) {
+                            addOption("--write-thumbnail")
+                            addOption("--convert-thumbnails", "png")
+                        }
+                        if (subdirectoryExtractor) {
+                            pathBuilder.append("/${videoInfo.extractorKey}")
+                        }
 
-                    if (extractAudio || (videoInfo.vcodec == "none")) {
-                        if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
-                        else pathBuilder.append(audioDownloadDir)
-                        addOptionsForAudioDownloads(
-                            id = videoInfo.id,
-                            preferences = downloadPreferences,
-                            playlistUrl = playlistUrl,
-                        )
-                    } else {
-                        if (privateDirectory) pathBuilder.append(App.privateDownloadDir)
-                        else pathBuilder.append(videoDownloadDir)
-                        addOptionsForVideoDownloads(
-                            downloadPreferences,
-                            isXStatusUrl = isXStatusUrl,
-                        )
-                    }
-                    if (sponsorBlock) {
-                        addOption("--sponsorblock-remove", sponsorBlockCategory)
-                    }
-
-                    if (createThumbnail) {
-                        addOption("--write-thumbnail")
-                        addOption("--convert-thumbnails", "png")
-                    }
-                    if (subdirectoryExtractor) {
-                        pathBuilder.append("/${videoInfo.extractorKey}")
-                    }
-
-                    if (sdcard) {
-                        addOption("-P", context.getSdcardTempDir(videoInfo.id).absolutePath)
-                    } else {
-                        addOption("-P", pathBuilder.toString())
-                    }
-
-                    videoClips.forEach {
-                        addOption(
-                            "--download-sections",
-                            "*%d-%d".format(locale = Locale.US, it.start, it.end),
-                        )
-                    }
-                    if (newTitle.isNotEmpty()) {
-                        addCommands(listOf("--replace-in-metadata", "title", ".+", newTitle))
-                    }
-                    if (Build.VERSION.SDK_INT > 23 && !sdcard)
-                        addOption("-P", "temp:" + getExternalTempDir())
-
-                    if (splitByChapter) {
-                        addOption("-o", OUTPUT_TEMPLATE_CHAPTERS)
-                        addOption("--split-chapters")
-                    }
-
-                    val output =
-                        if (splitByChapter) {
-                            OUTPUT_TEMPLATE_SPLIT
-                        } else if (videoClips.isEmpty()) {
-                            outputTemplate
+                        if (sdcard) {
+                            addOption("-P", context.getSdcardTempDir(videoInfo.id).absolutePath)
                         } else {
-                            OUTPUT_TEMPLATE_CLIPS
+                            addOption("-P", pathBuilder.toString())
                         }
 
-                    val template = if (isXStatusUrl) output.replace(BASENAME, X_BASENAME) else output
-                    addOption("-o", outputBuilder.append(template).toString())
+                        videoClips.forEach {
+                            addOption(
+                                "--download-sections",
+                                "*%d-%d".format(locale = Locale.US, it.start, it.end),
+                            )
+                        }
+                        if (newTitle.isNotEmpty()) {
+                            addCommands(listOf("--replace-in-metadata", "title", ".+", newTitle))
+                        }
+                        if (Build.VERSION.SDK_INT > 23 && !sdcard)
+                            addOption("-P", "temp:" + getExternalTempDir())
 
-                    for (s in request.buildCommand()) Log.d(TAG, s)
-                }
-                .runCatching {
-                    YoutubeDL.getInstance()
-                        .execute(request = this, processId = taskId, callback = progressCallback)
-                }
-                .onFailure { th ->
-                    return if (
-                        sponsorBlock &&
-                            th.message?.contains("Unable to communicate with SponsorBlock API") ==
-                                true
-                    ) {
-                        th.printStackTrace()
-                        onFinishDownloading(
-                            preferences = this,
-                            videoInfo = videoInfo,
-                            downloadPath = pathBuilder.toString(),
-                            sdcardUri = sdcardUri,
-                        )
-                    } else Result.failure(th)
-                }
+                        if (splitByChapter) {
+                            addOption("-o", OUTPUT_TEMPLATE_CHAPTERS)
+                            addOption("--split-chapters")
+                        }
+
+                        val output =
+                            if (splitByChapter) {
+                                OUTPUT_TEMPLATE_SPLIT
+                            } else if (videoClips.isEmpty()) {
+                                outputTemplate
+                            } else {
+                                OUTPUT_TEMPLATE_CLIPS
+                            }
+
+                        val template =
+                            if (isXStatusUrl) output.replace(BASENAME, X_BASENAME) else output
+                        addOption("-o", outputBuilder.append(template).toString())
+
+                        for (s in request.buildCommand()) Log.d(TAG, s)
+                    }
+                    .runCatching {
+                        YoutubeDL.getInstance()
+                            .execute(
+                                request = this,
+                                processId = taskId,
+                                callback = progressCallback,
+                            )
+                    }
+                    .onFailure { th ->
+                        return if (
+                            sponsorBlock &&
+                                th.message?.contains(
+                                    "Unable to communicate with SponsorBlock API"
+                                ) == true
+                        ) {
+                            th.printStackTrace()
+                            onFinishDownloading(
+                                preferences = this,
+                                videoInfo = videoInfo,
+                                downloadPath = pathBuilder.toString(),
+                                sdcardUri = sdcardUri,
+                            )
+                        } else Result.failure(th)
+                    }
             if (captureXOutput) {
                 return result.mapCatching { response ->
                     val paths = completedXVideoPaths(response.out, File(pathBuilder.toString()))
@@ -923,15 +935,35 @@ object DownloadUtil {
             val downloadedFile =
                 when (media.mediaKind) {
                     XMediaKind.IMAGE ->
-                        downloadXImage(
+                        downloadImageMedia(
                             mediaUrl = media.mediaUrl,
                             baseName = baseName,
                             outputDirectory = stagingDirectory,
                             taskId = taskId,
                             progressCallback = progressCallback,
+                            allowExternalHost = media.isDirectMedia,
                         )
-                    XMediaKind.VIDEO,
                     XMediaKind.GIF ->
+                        if (media.isDirectMedia) {
+                            downloadImageMedia(
+                                mediaUrl = media.mediaUrl,
+                                baseName = baseName,
+                                outputDirectory = stagingDirectory,
+                                taskId = taskId,
+                                progressCallback = progressCallback,
+                                allowExternalHost = true,
+                            )
+                        } else {
+                            downloadXVideo(
+                                media = media,
+                                baseName = baseName,
+                                outputDirectory = stagingDirectory,
+                                taskId = taskId,
+                                preferences = preferences,
+                                progressCallback = progressCallback,
+                            )
+                        }
+                    XMediaKind.VIDEO ->
                         downloadXVideo(
                             media = media,
                             baseName = baseName,
@@ -976,7 +1008,8 @@ object DownloadUtil {
 
     internal fun completedXVideoPaths(output: String, directory: File): List<String> {
         val root = directory.canonicalFile
-        return output.lineSequence()
+        return output
+            .lineSequence()
             .filter { it.startsWith(X_PATH_MARKER) }
             .map { File(it.removePrefix(X_PATH_MARKER)) }
             .filter { it.canonicalFile.startsWith(root) && it.isFile && it.length() > 0 }
@@ -998,7 +1031,8 @@ object DownloadUtil {
         baseName: String,
     ): File =
         synchronized(xMediaOutputLock) {
-            val existingNames = outputDirectory.listFiles()?.mapTo(mutableSetOf()) { it.name }.orEmpty()
+            val existingNames =
+                outputDirectory.listFiles()?.mapTo(mutableSetOf()) { it.name }.orEmpty()
             val destinationName =
                 xMediaOutputFileName(
                     baseName = baseName,
@@ -1029,29 +1063,41 @@ object DownloadUtil {
         }
     }
 
-    private fun downloadXImage(
+    private fun downloadImageMedia(
         mediaUrl: String,
         baseName: String,
         outputDirectory: File,
         taskId: String,
         progressCallback: ((Float, Long, String) -> Unit)?,
+        allowExternalHost: Boolean,
     ): File {
-        val url = mediaUrl.toHttpUrlOrNull() ?: error("The X image URL is invalid.")
-        check(url.isHttps && url.host == "pbs.twimg.com") { "The X image host is not allowed." }
-        val request =
+        val url = mediaUrl.toHttpUrlOrNull() ?: error("The image URL is invalid.")
+        check(url.isHttps) { "Images must be downloaded over HTTPS." }
+        check(if (allowExternalHost) isPublicMediaHost(url.host) else url.host == "pbs.twimg.com") {
+            "The image host is not allowed."
+        }
+        val requestBuilder =
             Request.Builder()
                 .url(url)
-                .header("Referer", "https://x.com/")
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android) HarborDownloader/2.0")
-                .build()
+        if (!allowExternalHost) requestBuilder.header("Referer", "https://x.com/")
+        val request = requestBuilder.build()
         val call = xMediaClient.newCall(request)
         xMediaCalls[taskId] = call
         try {
             call.execute().use { response ->
-                check(response.isSuccessful) { "X image download failed (HTTP ${response.code})." }
+                val finalUrl = response.request.url
+                check(finalUrl.isHttps) { "Image redirects must use HTTPS." }
+                check(
+                    if (allowExternalHost) isPublicMediaHost(finalUrl.host)
+                    else finalUrl.host == "pbs.twimg.com"
+                ) {
+                    "The redirected image host is not allowed."
+                }
+                check(response.isSuccessful) { "Image download failed (HTTP ${response.code})." }
                 val body = response.body
                 val type = body.contentType()
-                check(type?.type == "image") { "X returned a non-image response." }
+                check(type?.type == "image") { "The server returned a non-image response." }
                 val extension = imageExtension(type.subtype)
                 val outputFile = File(outputDirectory, "$baseName.$extension")
                 val totalBytes = body.contentLength()
@@ -1090,12 +1136,17 @@ object DownloadUtil {
         preferences: DownloadPreferences,
         progressCallback: ((Float, Long, String) -> Unit)?,
     ): File {
+        val mediaUrl = media.mediaUrl.toHttpUrlOrNull() ?: error("The video URL is invalid.")
+        check(mediaUrl.isHttps) { "Media must be downloaded over HTTPS." }
+        if (media.isDirectMedia) {
+            check(isPublicMediaHost(mediaUrl.host)) { "The video host is not allowed." }
+        }
         val request =
             YoutubeDLRequest(media.mediaUrl).apply {
                 addOption("--no-playlist")
                 addOption("--no-mtime")
                 addOption("--socket-timeout", "15")
-                addOption("--add-header", "Referer:https://x.com/")
+                if (!media.isDirectMedia) addOption("--add-header", "Referer:https://x.com/")
                 addOption("-o", File(outputDirectory, "$baseName.%(ext)s").absolutePath)
                 if (media.mediaKind == XMediaKind.GIF) addOption("--recode-video", "gif")
                 if (preferences.cookies) enableCookies(preferences.userAgentString)
@@ -1104,10 +1155,14 @@ object DownloadUtil {
             }
         YoutubeDL.getInstance().execute(request, taskId, progressCallback)
         return outputDirectory.listFiles()?.firstOrNull {
-            it.isFile && it.length() > 0 && it.nameWithoutExtension == baseName &&
+            it.isFile &&
+                it.length() > 0 &&
+                it.nameWithoutExtension == baseName &&
                 when (media.mediaKind) {
                     XMediaKind.GIF -> it.extension.equals("gif", true)
-                    else -> it.extension.lowercase() in setOf("mp4", "webm", "mkv", "mov")
+                    else ->
+                        it.extension.lowercase() in
+                            setOf("mp4", "webm", "mkv", "mov", "avi", "m4v", "3gp", "mpeg", "mpg")
                 }
         } ?: error("yt-dlp finished without creating the requested X media file.")
     }
@@ -1140,6 +1195,13 @@ object DownloadUtil {
             "png" -> "png"
             "webp" -> "webp"
             "gif" -> "gif"
+            "avif" -> "avif"
+            "heic" -> "heic"
+            "heif" -> "heif"
+            "bmp" -> "bmp"
+            "tiff",
+            "tif" -> "tif"
+            "svg+xml" -> "svg"
             else -> "jpg"
         }
 
@@ -1320,4 +1382,30 @@ object DownloadUtil {
             return res
         }
     }
+}
+
+internal fun isPublicMediaHost(host: String): Boolean {
+    val normalized = host.lowercase().trimEnd('.')
+    if (
+        normalized.isBlank() ||
+            normalized == "localhost" ||
+            normalized.endsWith(".localhost") ||
+            normalized.endsWith(".local") ||
+            normalized.endsWith(".internal")
+    )
+        return false
+    val isAddressLiteral =
+        normalized.startsWith("[") ||
+            normalized.contains(':') ||
+            (normalized.any(Char::isDigit) && normalized.all { it.isDigit() || it == '.' })
+    if (!isAddressLiteral) return true
+    return runCatching {
+            val address =
+                java.net.InetAddress.getByName(normalized.removePrefix("[").removeSuffix("]"))
+            !address.isAnyLocalAddress &&
+                !address.isLoopbackAddress &&
+                !address.isLinkLocalAddress &&
+                !address.isSiteLocalAddress
+        }
+        .getOrDefault(false)
 }

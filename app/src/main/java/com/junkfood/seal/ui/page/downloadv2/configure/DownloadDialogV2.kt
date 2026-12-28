@@ -114,7 +114,6 @@ import com.junkfood.seal.ui.page.settings.format.AudioQuickSettingsDialog
 import com.junkfood.seal.ui.page.settings.format.VideoQuickSettingsDialog
 import com.junkfood.seal.ui.page.settings.network.CookiesQuickSettingsDialog
 import com.junkfood.seal.ui.theme.SealTheme
-import com.junkfood.seal.util.copyHarborText
 import com.junkfood.seal.util.AUDIO_CONVERSION_FORMAT
 import com.junkfood.seal.util.AUDIO_CONVERT
 import com.junkfood.seal.util.AUDIO_FORMAT
@@ -142,6 +141,7 @@ import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.USE_CUSTOM_AUDIO_PRESET
 import com.junkfood.seal.util.VIDEO_FORMAT
 import com.junkfood.seal.util.VIDEO_QUALITY
+import com.junkfood.seal.util.copyHarborText
 import com.junkfood.seal.util.xPostUrlFromText
 import kotlinx.coroutines.launch
 
@@ -310,7 +310,9 @@ private fun ErrorPage(modifier: Modifier = Modifier, state: Error, onActionPost:
             Button(
                 onClick = {
                     view.longPressHapticFeedback()
-                    copyHarborText(App.getVersionReport() + "\nURL: ${url}\n${state.throwable.message}")
+                    copyHarborText(
+                        App.getVersionReport() + "\nURL: ${url}\n${state.throwable.message}"
+                    )
                     ToastUtil.makeToast(R.string.error_copied)
                 }
             ) {
@@ -326,6 +328,7 @@ internal fun errorReportUrl(action: Action): String =
             is Action.FetchFormats -> url
             is Action.FetchPlaylist -> url
             is Action.DownloadXMedia -> url
+            is Action.DetectMedia -> url
             else -> ""
         }
     }
@@ -353,10 +356,16 @@ private fun DownloadDialogContent(
         when (state) {
             is Configure -> {
                 check(state.urlList.isNotEmpty())
-                val xPost = remember(state) { state.singleXPost() }
-                if (xPost != null) {
+                val inputUrl =
+                    remember(state) {
+                        state.singleXPost()
+                            ?: state.urlList.singleOrNull()?.takeIf {
+                                state.detectOnSubmit && it.startsWith("https://", ignoreCase = true)
+                            }
+                    }
+                if (inputUrl != null) {
                     InputUrlPage(
-                        initialUrl = xPost,
+                        initialUrl = inputUrl,
                         config = config,
                         onConfigUpdate = {
                             Config.updatePreferences(newValue = it, oldValue = config)
