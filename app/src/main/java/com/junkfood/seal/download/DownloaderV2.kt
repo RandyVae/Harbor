@@ -45,6 +45,35 @@ import org.koin.core.component.KoinComponent
 private const val TAG = "DownloaderV2"
 
 private const val MAX_CONCURRENCY = 3
+private const val UI_PROGRESS_INTERVAL_MS = 100L
+private const val NOTIFICATION_PROGRESS_INTERVAL_MS = 500L
+
+internal class ProgressThrottle(
+    private val uiIntervalMs: Long = UI_PROGRESS_INTERVAL_MS,
+    private val notificationIntervalMs: Long = NOTIFICATION_PROGRESS_INTERVAL_MS,
+) {
+    private var lastUiMs = -uiIntervalMs
+    private var lastNotificationMs = -notificationIntervalMs
+    private var sawDeterminate = false
+
+    fun shouldUpdateUi(nowMs: Long, progressPercentage: Float): Boolean {
+        val isFirstDeterminate = !sawDeterminate && progressPercentage >= 0f
+        if (progressPercentage >= 0f) sawDeterminate = true
+        if (isFirstDeterminate || progressPercentage >= 100f || nowMs - lastUiMs >= uiIntervalMs) {
+            lastUiMs = nowMs
+            return true
+        }
+        return false
+    }
+
+    fun shouldUpdateNotification(nowMs: Long, progressPercentage: Float): Boolean {
+        if (progressPercentage >= 100f || nowMs - lastNotificationMs >= notificationIntervalMs) {
+            lastNotificationMs = nowMs
+            return true
+        }
+        return false
+    }
+}
 
 interface DownloaderV2 {
     fun getTaskStateMap(): SnapshotStateMap<Task, Task.State>
@@ -381,8 +410,11 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         val task = this
         val job =
             scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                val throttle = ProgressThrottle()
                 val progressCallback: (Float, Long, String) -> Unit =
                     progress@{ progressPercentage, _, text ->
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (!throttle.shouldUpdateUi(now, progressPercentage)) return@progress
                         val progress = progressPercentage / 100f
                         val updatedState =
                             updateTrackedTask(task) { current ->
@@ -394,13 +426,15 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                                         running.copy(progress = progress, progressText = text)
                                 )
                             } ?: return@progress
-                        NotificationUtil.notifyProgress(
-                            notificationId = notificationId,
-                            progress = progressPercentage.toInt(),
-                            text = text,
-                            title = updatedState.viewState.title,
-                            taskId = id,
-                        )
+                        if (throttle.shouldUpdateNotification(now, progressPercentage)) {
+                            NotificationUtil.notifyProgress(
+                                notificationId = notificationId,
+                                progress = progressPercentage.toInt(),
+                                text = text,
+                                title = updatedState.viewState.title,
+                                taskId = id,
+                            )
+                        }
                     }
                 val downloadResult =
                     if (xMedia != null) {
@@ -549,23 +583,28 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
         val template = (type as? TypeInfo.CustomCommand)?.template ?: return
         val job =
             scope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                val throttle = ProgressThrottle()
                 DownloadUtil.executeCustomCommandTask(url, id, template, preferences) {
                         progressPercentage,
                         _,
                         text ->
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (!throttle.shouldUpdateUi(now, progressPercentage)) return@executeCustomCommandTask
                         val progress = progressPercentage / 100f
                         updateTrackedTask(this@execute) { current ->
                             val preState =
                                 current.downloadState as? Running
                                     ?: return@updateTrackedTask null
-                            NotificationUtil.makeNotificationForCustomCommand(
-                                notificationId = notificationId,
-                                taskId = id,
-                                progress = progressPercentage.toInt(),
-                                templateName = template.name,
-                                taskUrl = url,
-                                text = text,
-                            )
+                            if (throttle.shouldUpdateNotification(now, progressPercentage)) {
+                                NotificationUtil.makeNotificationForCustomCommand(
+                                    notificationId = notificationId,
+                                    taskId = id,
+                                    progress = progressPercentage.toInt(),
+                                    templateName = template.name,
+                                    taskUrl = url,
+                                    text = text,
+                                )
+                            }
                             current.copy(
                                 downloadState =
                                     preState.copy(progress = progress, progressText = text)

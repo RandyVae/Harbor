@@ -422,6 +422,9 @@
     <plurals name="video_count">
         <item quantity="other">%d 部影片</item>
     </plurals>
+    <plurals name="gif_count">
+        <item quantity="other">%d 張動圖</item>
+    </plurals>
     <string name="task_added">已將任務加入佇列</string>
     <plurals name="audio_count">
         <item quantity="other">%d 段音訊</item>

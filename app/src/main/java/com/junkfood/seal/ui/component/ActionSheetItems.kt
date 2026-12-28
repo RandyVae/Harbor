@@ -34,6 +34,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -55,6 +58,7 @@ fun ActionSheetPrimaryButton(
                 .clip(MaterialTheme.shapes.large)
                 .clickable(
                     onClick = onClick,
+                    role = Role.Button,
                     indication = null,
                     interactionSource = interactionSource,
                 )
@@ -86,7 +90,12 @@ fun ActionSheetPrimaryButton(
         }
         Spacer(Modifier.height(8.dp))
         ProvideTextStyle(LocalTextStyle.current.merge(MaterialTheme.typography.labelMedium)) {
-            Text(text)
+            Text(
+                text = text,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -1,23 +1,24 @@
 package com.junkfood.seal.ui.page.downloadv2.configure
 
 import com.junkfood.seal.download.XMediaKind
+import com.junkfood.seal.util.NetworkUtil
 import com.junkfood.seal.util.isPublicMediaHost
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
-import okhttp3.OkHttpClient
 import okhttp3.Request
 
 internal data class AutoMediaDetection(val kind: XMediaKind, val isDirectMedia: Boolean)
 
 private val autoMediaProbeClient =
-    OkHttpClient.Builder()
+    NetworkUtil.sharedClient
+        .newBuilder()
         .followRedirects(false)
         .followSslRedirects(false)
-        .callTimeout(12, TimeUnit.SECONDS)
-        .connectTimeout(5, TimeUnit.SECONDS)
-        .readTimeout(5, TimeUnit.SECONDS)
+        .callTimeout(6, TimeUnit.SECONDS)
+        .connectTimeout(3500, TimeUnit.MILLISECONDS)
+        .readTimeout(4, TimeUnit.SECONDS)
         .build()
 
 /** Prefer successful response metadata over misleading URL suffixes. */

@@ -19,8 +19,47 @@ import okhttp3.Request
 
 object XMediaResolver {
     private val json = Json { ignoreUnknownKeys = true }
-    private val client = OkHttpClient.Builder().callTimeout(25, TimeUnit.SECONDS).build()
+    private val client =
+        NetworkUtil.sharedClient
+            .newBuilder()
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(7, TimeUnit.SECONDS)
+            .callTimeout(9, TimeUnit.SECONDS)
+            .build()
     private val statusPath = Regex("/(?:[^/]+/status|i/web/status)/([0-9]+)(?:/|$)")
+    private const val CACHE_TTL_MS = 60_000L
+    private const val CACHE_MAX_ENTRIES = 64
+
+    private data class CachedMedia(val timestampMs: Long, val items: List<Task.TypeInfo.XMedia>)
+
+    private val resolveAllCache =
+        object : LinkedHashMap<String, CachedMedia>(CACHE_MAX_ENTRIES, 0.75f, true) {
+            override fun removeEldestEntry(
+                eldest: MutableMap.MutableEntry<String, CachedMedia>?
+            ): Boolean = size > CACHE_MAX_ENTRIES
+        }
+
+    internal fun clearCache() {
+        synchronized(resolveAllCache) { resolveAllCache.clear() }
+    }
+
+    private fun getCachedAll(statusId: String): List<Task.TypeInfo.XMedia>? =
+        synchronized(resolveAllCache) {
+            val entry = resolveAllCache[statusId] ?: return@synchronized null
+            if (System.currentTimeMillis() - entry.timestampMs > CACHE_TTL_MS) {
+                resolveAllCache.remove(statusId)
+                null
+            } else {
+                entry.items
+            }
+        }
+
+    private fun putCachedAll(statusId: String, items: List<Task.TypeInfo.XMedia>) {
+        if (items.isEmpty()) return
+        synchronized(resolveAllCache) {
+            resolveAllCache[statusId] = CachedMedia(System.currentTimeMillis(), items)
+        }
+    }
 
     private data class MediaCandidate(val url: String, val thumbnailUrl: String? = null)
 
@@ -49,6 +88,7 @@ object XMediaResolver {
     /** Resolves every public photo, video, and animated GIF in a copied X post. */
     fun resolveAll(url: String): List<Task.TypeInfo.XMedia> {
         val id = statusId(url) ?: error("Enter a public X or Twitter post URL.")
+        getCachedAll(id)?.let { return it }
         var lastError: Exception? = null
         val sources =
             mediaRequests(id, XMediaKind.IMAGE).distinctBy { (sourceName, _) -> sourceName }
@@ -56,7 +96,10 @@ object XMediaResolver {
             try {
                 val body = fetchJson(sourceName, requestUrl)
                 val media = parseAllMedia(url, id, body)
-                if (media.isNotEmpty()) return media
+                if (media.isNotEmpty()) {
+                    putCachedAll(id, media)
+                    return media
+                }
             } catch (exception: Exception) {
                 lastError = exception
             }

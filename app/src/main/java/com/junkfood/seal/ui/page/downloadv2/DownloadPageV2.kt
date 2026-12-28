@@ -88,9 +88,11 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,6 +107,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -125,10 +128,10 @@ import com.junkfood.seal.ui.common.LocalDarkTheme
 import com.junkfood.seal.ui.common.LocalFixedColorRoles
 import com.junkfood.seal.ui.common.LocalWindowHeightState
 import com.junkfood.seal.ui.common.LocalWindowWidthState
+import com.junkfood.seal.ui.component.DistributedSelectionGroupRow
 import com.junkfood.seal.ui.component.SealModalBottomSheet
 import com.junkfood.seal.ui.component.SelectionGroupDefaults
 import com.junkfood.seal.ui.component.SelectionGroupItem
-import com.junkfood.seal.ui.component.SelectionGroupRow
 import com.junkfood.seal.ui.page.downloadv2.configure.Config
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialog
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
@@ -153,6 +156,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import org.koin.compose.koinInject
 
 private const val TAG = "DownloadPageV2"
@@ -339,7 +343,9 @@ fun DownloadPageV2(
     }
     val state by dialogViewModel.sheetStateFlow.collectAsStateWithLifecycle()
 
-    var showDialog by remember { mutableStateOf(false) }
+    var showDialog by remember {
+        mutableStateOf(sheetValue == DownloadDialogViewModel.SheetValue.Expanded)
+    }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     LaunchedEffect(sheetValue) {
@@ -396,7 +402,18 @@ private operator fun PaddingValues.plus(other: PaddingValues): PaddingValues {
     )
 }
 
-private const val HeaderSpacingDp = 14
+private const val HeaderSpacingDp = 12
+
+@Composable
+private fun CollapsibleHeaderSpacer(heightPx: () -> Float) {
+    Spacer(
+        modifier =
+            Modifier.layout { _, constraints ->
+                val height = heightPx().roundToInt().coerceAtLeast(0)
+                layout(constraints.minWidth, height) {}
+            }
+    )
+}
 
 // Reopening even the same task needs its own sheet and dismissal coroutine.
 private class ActionSheetRequest(val task: Task)
@@ -430,7 +447,8 @@ fun DownloadPageImplV2(
         }
     val scope = rememberCoroutineScope()
     val compactHeight = LocalWindowHeightState.current == WindowHeightSizeClass.Compact
-    val largeText = LocalDensity.current.fontScale > 1.3f
+    val largeText = LocalDensity.current.fontScale >= 1.3f
+    val horizontalGutter = if (largeText) 16.dp else 20.dp
     val hasQueueItems = taskDownloadStateMap.isNotEmpty()
     val showFab = visibleTasks.isNotEmpty() || compactHeight
 
@@ -443,7 +461,9 @@ fun DownloadPageImplV2(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize().statusBarsPadding(),
+        modifier = modifier.fillMaxSize(),
+        contentWindowInsets =
+            WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         floatingActionButton = { if (showFab) FABs(downloadCallback = downloadCallback) },
@@ -456,11 +476,16 @@ fun DownloadPageImplV2(
                 else HeaderSpacingDp.dp.toPx()
             }
         var headerOffset by remember(spacerHeight) { mutableFloatStateOf(spacerHeight) }
+        val showHeaderDivider by
+            remember(spacerHeight) {
+                derivedStateOf { headerOffset <= 0.1f && spacerHeight > 0f }
+            }
         var isGridView by rememberSaveable { mutableStateOf(true) }
 
         Column(
             modifier =
                 Modifier.fillMaxSize()
+                    .statusBarsPadding()
                     .then(
                         if (windowWidthSizeClass != WindowWidthSizeClass.Compact) Modifier
                         else
@@ -483,30 +508,33 @@ fun DownloadPageImplV2(
                                 WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
                             )
                 ) {
-                    Spacer(Modifier.height(with(LocalDensity.current) { headerOffset.toDp() }))
+                    CollapsibleHeaderSpacer { headerOffset }
                     Header(onMenuOpen)
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         ClipboardAutomationCard(
                             enabled = autoDownload,
                             onEnabledChange = onAutoDownloadChange,
                             largeText = largeText,
+                            horizontalPadding = horizontalGutter,
                         )
                     }
                     if (hasQueueItems) {
+                        Spacer(Modifier.height(14.dp))
                         Surface(
                             modifier =
-                                Modifier.padding(horizontal = if (largeText) 8.dp else 16.dp)
+                                Modifier.widthIn(max = 640.dp)
+                                    .fillMaxWidth()
+                                    .padding(horizontal = horizontalGutter)
                                     .align(Alignment.CenterHorizontally),
                             shape = MaterialTheme.shapes.large,
                             color = MaterialTheme.colorScheme.surfaceContainer,
-                            tonalElevation = 1.dp,
                         ) {
-                            SelectionGroupRow(modifier = Modifier.padding(4.dp)) {
+                            DistributedSelectionGroupRow(modifier = Modifier.padding(4.dp)) {
                                 Filter.entries.forEach { filter ->
                                     SelectionGroupItem(
                                         contentPadding =
                                             PaddingValues(
-                                                horizontal = if (largeText) 6.dp else 16.dp,
+                                                horizontal = if (largeText) 10.dp else 14.dp,
                                                 vertical = 8.dp,
                                             ),
                                         colors =
@@ -534,16 +562,20 @@ fun DownloadPageImplV2(
                                             }
                                         },
                                     ) {
-                                        Text(filter.label())
+                                        Text(
+                                            text = filter.label(),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
                                     }
                                 }
                             }
                         }
-                        Spacer(Modifier.height(8.dp))
+                        Spacer(Modifier.height(10.dp))
                     } else {
                         Spacer(Modifier.height(12.dp))
                     }
-                    if (headerOffset <= 0.1f && spacerHeight > 0f) {
+                    if (showHeaderDivider) {
                         HorizontalDivider(thickness = Dp.Hairline)
                     }
                 }
@@ -584,7 +616,11 @@ fun DownloadPageImplV2(
                         columns = GridCells.Adaptive(240.dp),
                         contentPadding =
                             windowInsetsPadding +
-                                PaddingValues(start = 20.dp, end = 20.dp, bottom = 80.dp),
+                                PaddingValues(
+                                    start = horizontalGutter,
+                                    end = horizontalGutter,
+                                    bottom = 96.dp,
+                                ),
                         horizontalArrangement = Arrangement.spacedBy(24.dp),
                     ) {
                         item(span = { GridItemSpan(maxLineSpan) }) {
@@ -609,7 +645,7 @@ fun DownloadPageImplV2(
                                     rememberQueueState(task, taskDownloadStateMap) ?: return@items
                                 with(state.viewState) {
                                     VideoCardV2(
-                                        modifier = Modifier.animateItem().padding(bottom = 20.dp),
+                                        modifier = Modifier.animateItem().padding(bottom = 16.dp),
                                         viewState = this,
                                         actionButton = {
                                             ActionButton(
@@ -673,7 +709,7 @@ fun DownloadPageImplV2(
         if (state == null) {
             LaunchedEffect(Unit) { if (selectedSheet === request) selectedSheet = null }
         } else {
-            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+            val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             val sheetScope = rememberCoroutineScope()
             val dismiss: () -> Unit = {
                 sheetScope.launch {
@@ -711,7 +747,7 @@ private fun Header(onMenuOpen: () -> Unit) {
     Row(
         modifier =
             Modifier.fillMaxWidth()
-                .padding(start = if (expanded) 20.dp else 4.dp, end = 20.dp)
+                .padding(start = if (expanded) 20.dp else 8.dp, end = 20.dp)
                 .heightIn(min = 64.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -722,7 +758,7 @@ private fun Header(onMenuOpen: () -> Unit) {
         }
         Text(
             text = stringResource(R.string.download_queue),
-            modifier = Modifier.weight(1f).padding(start = 8.dp),
+            modifier = Modifier.weight(1f).padding(start = if (expanded) 0.dp else 8.dp),
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.SemiBold,
         )
@@ -734,9 +770,9 @@ private fun ClipboardAutomationCard(
     enabled: Boolean,
     onEnabledChange: (Boolean) -> Unit,
     largeText: Boolean,
+    horizontalPadding: Dp = if (largeText) 16.dp else 20.dp,
 ) {
     val colors = MaterialTheme.colorScheme
-    val toggleLabel = stringResource(R.string.auto_clipboard_label)
     val statusText =
         stringResource(
             if (enabled) R.string.clipboard_auto_download_summary
@@ -746,11 +782,10 @@ private fun ClipboardAutomationCard(
         modifier =
             Modifier.fillMaxWidth()
                 .widthIn(max = 640.dp)
-                .padding(horizontal = if (largeText) 12.dp else 20.dp),
+                .padding(horizontal = horizontalPadding),
         shape = MaterialTheme.shapes.extraLarge,
         color = colors.secondaryContainer,
         contentColor = colors.onSecondaryContainer,
-        tonalElevation = 1.dp,
     ) {
         Row(
             modifier =
@@ -760,24 +795,23 @@ private fun ClipboardAutomationCard(
                         role = Role.Switch,
                         onValueChange = onEnabledChange,
                     )
-                    .semantics { contentDescription = toggleLabel }
-                    .padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                modifier = Modifier.size(46.dp),
+                modifier = Modifier.size(48.dp),
                 shape = MaterialTheme.shapes.large,
                 color = colors.surface.copy(alpha = 0.72f),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.ContentPaste,
                     contentDescription = null,
-                    modifier = Modifier.padding(11.dp),
+                    modifier = Modifier.padding(12.dp),
                 )
             }
             Column(
-                modifier = Modifier.weight(1f).padding(horizontal = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
                     text = stringResource(R.string.clipboard_auto_download_title),
@@ -806,7 +840,7 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
     val expanded =
         LocalWindowWidthState.current != WindowWidthSizeClass.Compact &&
             LocalWindowHeightState.current != WindowHeightSizeClass.Compact
-    Column(modifier = modifier.padding(6.dp), horizontalAlignment = Alignment.End) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
         FloatingActionButton(
             onClick = downloadCallback,
             containerColor = MaterialTheme.colorScheme.primary,
@@ -832,7 +866,6 @@ fun FABs(modifier: Modifier = Modifier, downloadCallback: () -> Unit = {}) {
                     )
                 }
             },
-            modifier = Modifier.padding(vertical = 12.dp),
         )
     }
 }
@@ -845,7 +878,7 @@ private fun DownloadQueuePlaceholder(
     showButton: Boolean = true,
     onDownload: () -> Unit = {},
 ) {
-    BoxWithConstraints(modifier = modifier, contentAlignment = Alignment.Center) {
+    BoxWithConstraints(modifier = modifier, contentAlignment = BiasAlignment(0f, -0.25f)) {
         val short = maxHeight < 360.dp || LocalDensity.current.fontScale > 1.5f
         val colors = MaterialTheme.colorScheme
         Column(
@@ -860,7 +893,6 @@ private fun DownloadQueuePlaceholder(
                 modifier = Modifier.fillMaxWidth(),
                 shape = MaterialTheme.shapes.extraLarge,
                 color = colors.surfaceContainerLow,
-                tonalElevation = 1.dp,
             ) {
                 Column(
                     modifier =
@@ -975,7 +1007,7 @@ fun SubHeader(
     modifier: Modifier = Modifier,
     containerColor: Color =
         MaterialTheme.colorScheme.run {
-            if (LocalDarkTheme.current.isDarkTheme()) surfaceContainer else surfaceContainerLowest
+            if (LocalDarkTheme.current.isDarkTheme()) surfaceContainer else surfaceContainerLow
         },
     videoCount: Int = 0,
     audioCount: Int = 0,
@@ -1000,15 +1032,14 @@ fun SubHeader(
         }
         if (gifCount > 0) {
             if (isNotEmpty()) append(", ")
-            append(gifCount).append(" ").append(stringResource(R.string.gif))
+            append(pluralStringResource(R.plurals.gif_count, gifCount).format(gifCount))
         }
     }
 
     Surface(
-        modifier = modifier.padding(top = 12.dp, bottom = 12.dp),
+        modifier = modifier.padding(top = 4.dp, bottom = 14.dp),
         shape = MaterialTheme.shapes.large,
         color = containerColor,
-        tonalElevation = 1.dp,
     ) {
         Row(
             modifier = Modifier.padding(start = 16.dp, end = 8.dp),

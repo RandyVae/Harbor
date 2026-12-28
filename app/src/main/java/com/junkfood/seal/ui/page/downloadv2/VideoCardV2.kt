@@ -243,6 +243,7 @@ fun VideoCardV2(
 
     Card(
         modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = containerColor),
     ) {
         Column {
@@ -348,7 +349,7 @@ private fun TitleText(
             overflow = TextOverflow.Ellipsis,
         )
         Text(
-            modifier = Modifier.padding(top = 3.dp),
+            modifier = Modifier.padding(top = 4.dp),
             text = uploader,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -371,12 +372,12 @@ private fun VideoInfoLabel(modifier: Modifier = Modifier, duration: Int, fileSiz
     }
     if (label.isEmpty()) return
     Surface(
-        modifier = modifier.padding(4.dp),
+        modifier = modifier.padding(8.dp),
         color = LabelContainerColor,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = MaterialTheme.shapes.small,
     ) {
         Text(
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             text = label,
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
@@ -387,12 +388,12 @@ private fun VideoInfoLabel(modifier: Modifier = Modifier, duration: Int, fileSiz
 @Composable
 fun CardStateIndicator(modifier: Modifier = Modifier, downloadState: Task.DownloadState) {
     Surface(
-        modifier = modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+        modifier = modifier.padding(8.dp),
         color = LabelContainerColor,
-        shape = MaterialTheme.shapes.extraSmall,
+        shape = MaterialTheme.shapes.small,
     ) {
         CardItemStateText(
-            modifier = Modifier.padding(horizontal = 4.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
             downloadState = downloadState,
         )
     }

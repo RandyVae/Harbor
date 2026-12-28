@@ -58,7 +58,8 @@ import okhttp3.Request
 
 object DownloadUtil {
 
-    private val xMediaClient = OkHttpClient.Builder().callTimeout(45, TimeUnit.SECONDS).build()
+    private val xMediaClient =
+        NetworkUtil.sharedClient.newBuilder().callTimeout(45, TimeUnit.SECONDS).build()
     private val xMediaCalls = ConcurrentHashMap<String, Call>()
 
     object CookieScheme {
@@ -205,6 +206,7 @@ object DownloadUtil {
                     }
                     addOption("-R", "1")
                     addOption("--no-playlist")
+                    addOption("--no-warnings")
                     addOption("--socket-timeout", "5")
                 }
             return getVideoInfo(request, taskKey)
@@ -1172,8 +1174,8 @@ object DownloadUtil {
                 val maxImageBytes = 100L * 1024L * 1024L
                 check(totalBytes <= maxImageBytes) { "The image exceeds the 100 MB size limit." }
                 body.byteStream().use { input ->
-                    outputFile.outputStream().buffered().use { output ->
-                        val buffer = ByteArray(64 * 1024)
+                    outputFile.outputStream().use { output ->
+                        val buffer = ByteArray(128 * 1024)
                         var downloadedBytes = 0L
                         while (true) {
                             val count = input.read(buffer)

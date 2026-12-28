@@ -213,12 +213,15 @@ object FileUtil {
 
     fun Context.getInternalTempDir() = File(filesDir, "tmp")
 
-    internal fun getExternalDownloadDirectory() =
+    internal fun getExternalDownloadDirectoryPath(): String =
         File(
                 Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
                 "Harbor",
             )
-            .also { it.mkdir() }
+            .absolutePath
+
+    internal fun getExternalDownloadDirectory() =
+        File(getExternalDownloadDirectoryPath()).also { it.mkdirs() }
 
     internal fun getExternalPrivateDownloadDirectory() =
         File(

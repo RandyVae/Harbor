@@ -1,11 +1,13 @@
 package com.junkfood.seal
 
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -85,7 +87,13 @@ class QuickDownloadActivity : ComponentActivity() {
             return
         }
 
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
 
         window.run {
             setBackgroundDrawable(ColorDrawable(0))
@@ -96,7 +104,10 @@ class QuickDownloadActivity : ComponentActivity() {
         }
 
         if (Build.VERSION.SDK_INT < 33) {
-            runBlocking { setLanguage(PreferenceUtil.getLocaleFromPreference()) }
+            val locale = PreferenceUtil.getLocaleFromPreference()
+            if (locale != null) {
+                runBlocking { setLanguage(locale) }
+            }
         }
 
         shareViewModel = getViewModel()

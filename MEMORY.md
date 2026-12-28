@@ -9,20 +9,20 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`feat/harbor-2.1.0-audit-remediation` @ `b4a13972`（2026-12-28），未提交 61 个文件
+- Git：`feat/harbor-2.1.1-ui-perf-polish` @ `79585772`（2026-12-28），未提交 34 个文件
 - 权威记忆文件：
   - `docs/HANDOVER.md` — 项目交接（docs），最后更新 2026-12-28（今天）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 20:11 by `sync.py`
+- 最后同步：2026-12-28 21:22 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：已完成 Harbor 全面代码审计（UI/架构/安全/工程）与阶段 1–3 全量整改，发布 Harbor v2.1.0（ARM64 `versionCode = 201000402`）。
-- 当前阶段：已合并至 `main` 并完成 Android 17 (API 37) 模拟器 Release R8 实测与发版。
+- 当前目标：已完成 Harbor `v2.1.1` 界面打磨（首页顶部 `14.0dp` 垂直呼吸间距与 `20.0dp` 左右对齐筛选栏、悬浮弹层顶部留白/边距/大字号自适应/无障碍/沉浸栏）与启动/解析/下载性能优化，发布 Harbor v2.1.1（ARM64 `versionCode = 201010402`，APK SHA-256 `9dc58771bd46a477f4caf8537db7a2bfadfbb7c49aac45213685692d4c3a1ea2`）。
+- 当前阶段：已在 Android 17.2 Google Play Pixel 9 Pro（`user/release-keys`，硬件 GPU `Apple M3 Pro` Metal 加速）完成 Release R8 全量验收、合并至 `main` 并推送发布。
 - 进行中：无。
-- 下一步：在实体机复核高刷流畅度；决策是否放弃 32-bit APK 以升级 MMKV 2.x 并跟进 `youtubedl-android` 的 16 KB 内存页对齐版本；视需要清理已退役死代码暴露出的 68 条 `UnusedResources` 与剩余多语言 Seal 残留。
-- 阻塞与边界：16 KB 对齐告警（`libaria2c.so`/`libffmpeg.so`/`libpython.so`/`libmmkv.so`）因保留 32-bit MMKV 1.3.12 约束暂未变更；模拟器 API 37 强制软件渲染（lavapipe/llvmpipe），无实体机帧率结论。
+- 下一步：在实体机复核高刷帧率与 `gfxinfo` 尾延迟；修复跨 `Compact ↔ Expanded`（`426dp ↔ 952dp`）横竖屏旋转时 `NavigationDrawer` 分支重建导致 `InputUrlDialog` 未提交草稿链接被清空的问题（可通过 `movableContentOf` 或 ViewModel 保存草稿）；决策是否放弃 32-bit APK 以升级 MMKV 2.x 并跟进 `youtubedl-android` 的 16 KB 内存页对齐版本；视需要清理已退役死代码暴露出的 `UnusedResources` 与剩余多语言 Seal 残留。
+- 阻塞与边界：16 KB 对齐告警（`libaria2c.so`/`libffmpeg.so`/`libpython.so`/`libmmkv.so`）因保留 32-bit MMKV 1.3.12 约束暂未变更；Pixel 9 Pro Android 17.2 硬件 GPU 模拟下 `gfxinfo` 实测 240 帧（Janky 75 / 31.25%，P50 32ms，P90 57ms，P95 65ms，P99 85ms，GPU P50 19ms；P90/P95/P99 GPU 4950ms 为模拟器 OpenGL-over-Metal 哨兵值），真实帧率仍以实体机为准。
 - 最近一次更新：2026-12-28 by Antigravity (Gemini)。此工作区 `harbor` 为 RandyVae/Harbor，`origin` 为上游 Seal。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
@@ -50,6 +50,9 @@
 - 2026-12-28：移除 `AppEntry.kt` 外层 `BackHandler` 依赖 `ModalDrawerSheet(drawerState)` 时，Android 17 模拟器实测左/右缘返回手势和系统返回键全部失败（2/5，仅遮罩和拖动通过）；改为移除 `ModalDrawerSheet` 重复 `drawerState` 参数并恢复 `BackHandler(enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open)` 后复测 5/5 全通。
 - 2026-12-28：API 37 模拟器强制开启 `lavapipe`/`swangle` 软件渲染（`50th gpu percentile: 4950ms`），故模拟器 `gfxinfo` 的高 Janky 比例不代表实体机帧率。
 - 2026-12-28：Android `backup_rules.xml` / `data_extraction_rules.xml` 排除 MMKV 目录必须使用 `domain="file" path="mmkv/"` 而非 `sharedpref`。
+- 2026-12-28：Android 17.2 `default` 裸 AOSP 镜像会强制启用软件渲染（`lavapipe`/`swangle`），改用 `system-images;android-37.2;google_apis_playstore;arm64-v8a` + `pixel_9_pro` + `hw.gpu.mode=host` 可启用 `Apple M3 Pro` Metal 硬件加速（`user/release-keys`）；另 `pixel_9_pro` AVD 默认 `hw.keyboard=yes`，聚焦输入框不会弹出软键盘，自动化脚本若无条件发送 `KEYCODE_BACK` 会直接关掉底部弹层，须先检查 `mInputShown=true`。
+- 2026-12-28：Harbor `v2.1.1` Release R8 在 Pixel 9 Pro Android 17.2 实测冷启动 3 次为 `490 / 198 / 214 ms`（均值 `300 ms`）；X 图片（`72,274 B`）、GIF（`677,295 B`）、视频（`5,906,625 B`）与重复视频 `(2).mp4`（`5,906,625 B`）均正常落盘；ActionSheet 无 `: null`；侧边栏 5 种关闭手势 5/5 通过。
+- 2026-12-28：首页 `ClipboardAutomationCard` 与筛选栏原为 `0px` 紧贴且筛选栏左右内缩至 `[67, 1213]`；新增 `DistributedSelectionGroupRow` 并在三处区间统一 `14.0dp`（`42px` @ 480dpi）垂直间距后，实测 `1.0×` 全部对齐 `[60, 1220]`（`20.0dp`）、`1.5×` 全部对齐 `[48, 1232]`（`16.0dp`）且 `Finished` 无截断换行。另实测真 `ROTATION_90`（`Compact ↔ Expanded`）仍会因 `NavigationDrawer` 分支切换清空 `InputUrlDialog` 未提交草稿链接，已记录为后续改进项。
 
 ## 权威来源（细节以这些文件为准）
 

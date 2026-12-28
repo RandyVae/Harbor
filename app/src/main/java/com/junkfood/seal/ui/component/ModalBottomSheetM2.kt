@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
@@ -19,25 +20,16 @@ import androidx.compose.material.ModalBottomSheetDefaults
 import androidx.compose.material.ModalBottomSheetState
 import androidx.compose.material.ModalBottomSheetValue
 import androidx.compose.material.rememberModalBottomSheetState
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
-import kotlinx.coroutines.launch
 
 @Composable
 fun rememberSheetState(
@@ -65,30 +57,6 @@ fun rememberSheetState(
         }
     }
     return state
-}
-
-@Preview
-@Composable
-private fun SheetTest() {
-    var showSheet by remember { mutableStateOf(true) }
-    val sheetState = rememberSheetState(showSheet = showSheet) { showSheet = it }
-    val scope = rememberCoroutineScope()
-    Surface {
-        Column {
-            Text("wtf")
-            Text("showSheet = $showSheet")
-            Button(onClick = { showSheet = true }) { Text("show sheet!") }
-            Button(onClick = { scope.launch { sheetState.show() } }) { Text("sheetState.hide()") }
-        }
-    }
-
-    SealModalBottomSheetM2(sheetState = sheetState) {
-        Column {
-            Button(onClick = { scope.launch { sheetState.hide() } }) { Text("sheetState.hide()") }
-
-            Button(onClick = { showSheet = false }) { Text("showSheet = false") }
-        }
-    }
 }
 
 @Composable
@@ -173,12 +141,14 @@ fun SealModalBottomSheetM2Variant(
         sheetElevation = if (sheetState.isVisible) ModalBottomSheetDefaults.Elevation else 0.dp,
         sheetGesturesEnabled = sheetGesturesEnabled,
         sheetContent = {
-            Column { Box(modifier = Modifier) { Column { sheetContent() } } }
-            NavigationBarSpacer(
+            Column(
                 modifier =
-                    Modifier.background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                        .fillMaxWidth()
-            )
+                    Modifier.statusBarsPadding()
+                        .padding(top = 8.dp)
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+            ) {
+                sheetContent()
+            }
         },
     ) {}
 }
