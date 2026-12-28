@@ -9,21 +9,22 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`fix/harbor-2.0.5-drawer-media` @ `ffd86ccc`（2026-12-28），未提交 0 个文件
+- Git：`fix/harbor-2.0.5-drawer-media` @ `5f6f3fb4`（2026-12-28），未提交 2 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 12:40 by `sync.py`
+- 最后同步：2026-12-28 13:13 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：维护 Harbor Android 17 下载器，提供稳定的 X 下载与清晰的剪贴板自动下载体验。
-- 当前阶段：Harbor 2.0.5 侧栏清理、Android 系统返回手势和媒体自动分流已实现；JVM、Android 17 仪器测试、Release/R8 构建已通过，待 GitHub PR 与 Release 发布。
-- 进行中：最终 Release ARM64 APK SHA-256 为 `29755da8c6a1cf1301cf33764822cfa6b2a0b43643dba465408c275daf02dd1b`；证书指纹与 Harbor 2.0.4 相同。APK 在 API 37.2 模拟器安装启动，侧栏无赞助入口，系统返回键和左边缘手势均能关闭侧栏。
-- 下一步：推送功能分支、合并 PR、创建 v2.0.5 GitHub Release 并挂载 APK 与校验文件。
-- 阻塞与边界：64 项 JVM 测试、12 项 Android 17 API 37.2 仪器测试、定向 ktfmt 检查、Release lint 和 R8 构建通过。尚未实测真实 X 图片、GIF、视频端点的全组合下载，也未做实体设备验收。整仓 ktfmt 检查仍报未修改文件格式问题。
-- 最近一次更新：2026-12-28，Codex。Android 工程明确使用 compileSdk API 37.2、targetSdk 37。
+- 当前阶段：Harbor 2.0.5 的 Android 17 验收完成。发布状态以 GitHub PR #3 和 v2.0.5 Release 为准。
+- 进行中：签名 ARM64 APK SHA-256 为 `780a11a1c00e5f3e0c84789fc1cedaccc9155dacb5987e8ddfa7bf272114e73e`，沿用 Harbor 原证书。编译 SDK 37.2，目标 37。67 项 JVM 与 12 项 Debug 仪器测试通过。Release lint 0 错误、183 警告、2 提示。
+- 下一步：跟进实体机侧栏帧耗时和重复下载同名视频的表现。
+- 阻塞与边界：R8 模拟器实测左右边缘、返回键、拖动、遮罩、横竖屏、窄宽窗口及 X 图片、GIF、视频文件解码。旧视频重复尝试未生成新路径，换新链接后验证。模拟器帧统计 Total frames rendered: 265 / Janky frames: 197 (74.34%)，受渲染方式影响，未承诺无掉帧。未穷举 yt-dlp 站点。整仓格式有存量问题，改动应用和测试文件已通过定向检查。
+- 最近一次更新：2026-12-28，Codex。PR #3 的打包内存问题已修正，实测证据见 docs/verification/2.0.5。
+
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
 - 2026-12-26：保留上游 Kotlin namespace 以缩小改动面，使用 Harbor 独立 applicationId、应用名称与下载目录；更新检查在 Harbor 发布渠道配置前关闭。
