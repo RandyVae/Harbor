@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="cookies/" />
+    <exclude domain="database" path="app_database" />
+    <exclude domain="database" path="app_database-wal" />
+    <exclude domain="database" path="app_database-shm" />
+    <exclude domain="file" path="mmkv/" />
+</full-backup-content>

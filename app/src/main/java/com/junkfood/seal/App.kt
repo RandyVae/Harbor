@@ -17,13 +17,13 @@ import androidx.core.content.getSystemService
 import com.google.android.material.color.DynamicColors
 import com.junkfood.seal.download.DownloaderV2
 import com.junkfood.seal.download.DownloaderV2Impl
-import com.junkfood.seal.ui.page.download.HomePageViewModel
 import com.junkfood.seal.ui.page.downloadv2.configure.DownloadDialogViewModel
 import com.junkfood.seal.ui.page.settings.directory.Directory
 import com.junkfood.seal.ui.page.settings.network.CookiesViewModel
 import com.junkfood.seal.ui.page.videolist.VideoListViewModel
 import com.junkfood.seal.util.AUDIO_DIRECTORY
 import com.junkfood.seal.util.COMMAND_DIRECTORY
+import com.junkfood.seal.util.COOKIES
 import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.FileUtil
 import com.junkfood.seal.util.FileUtil.createEmptyFile
@@ -32,6 +32,7 @@ import com.junkfood.seal.util.FileUtil.getExternalDownloadDirectory
 import com.junkfood.seal.util.FileUtil.getExternalPrivateDownloadDirectory
 import com.junkfood.seal.util.NotificationUtil
 import com.junkfood.seal.util.PreferenceUtil
+import com.junkfood.seal.util.PreferenceUtil.getBoolean
 import com.junkfood.seal.util.PreferenceUtil.getString
 import com.junkfood.seal.util.PreferenceUtil.updateString
 import com.junkfood.seal.util.SDCARD_URI
@@ -66,7 +67,6 @@ class App : Application() {
                 module {
                     single<DownloaderV2> { DownloaderV2Impl(androidContext()) }
                     viewModel { DownloadDialogViewModel(downloader = get()) }
-                    viewModel { HomePageViewModel() }
                     viewModel { CookiesViewModel() }
                     viewModel { VideoListViewModel() }
                 }
@@ -91,8 +91,10 @@ class App : Application() {
                 YoutubeDL.init(this@App)
                 FFmpeg.init(this@App)
                 Aria2c.init(this@App)
-                DownloadUtil.getCookiesContentFromDatabase().getOrNull()?.let {
-                    FileUtil.writeContentToFile(it, getCookiesFile())
+                if (COOKIES.getBoolean()) {
+                    DownloadUtil.getCookiesContentFromDatabase().getOrNull()?.let {
+                        FileUtil.writeContentToFile(it, getCookiesFile())
+                    }
                 }
                 UpdateUtil.deleteOutdatedApk()
             } catch (th: Throwable) {
@@ -108,7 +110,11 @@ class App : Application() {
         }
         if (Build.VERSION.SDK_INT >= 26) NotificationUtil.createNotificationChannel()
 
-        Thread.setDefaultUncaughtExceptionHandler { _, e -> startCrashReportActivity(e) }
+        val previousHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
+            runCatching { startCrashReportActivity(e) }
+            previousHandler?.uncaughtException(thread, e)
+        }
     }
 
     private fun startCrashReportActivity(th: Throwable) {
@@ -131,32 +137,72 @@ class App : Application() {
         lateinit var connectivityManager: ConnectivityManager
         lateinit var packageInfo: PackageInfo
 
-        var isServiceRunning = false
+        private val serviceLock = Any()
+        @Volatile var isServiceRunning = false
+        private var isServiceBinding = false
+        private var pendingStop = false
 
         private val connection =
             object : ServiceConnection {
                 override fun onServiceConnected(className: ComponentName, service: IBinder) {
                     val binder = service as DownloadService.DownloadServiceBinder
-                    isServiceRunning = true
+                    synchronized(serviceLock) {
+                        isServiceBinding = false
+                        isServiceRunning = true
+                        if (pendingStop) {
+                            pendingStop = false
+                            stopServiceLocked()
+                        }
+                    }
                 }
 
-                override fun onServiceDisconnected(arg0: ComponentName) {}
+                override fun onServiceDisconnected(arg0: ComponentName) {
+                    synchronized(serviceLock) {
+                        isServiceBinding = false
+                        isServiceRunning = false
+                    }
+                }
             }
 
+        private fun stopServiceLocked() {
+            if (!isServiceRunning) return
+            try {
+                isServiceRunning = false
+                context.applicationContext.unbindService(connection)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+
         fun startService() {
-            if (isServiceRunning) return
-            Intent(context.applicationContext, DownloadService::class.java).also { intent ->
-                context.applicationContext.bindService(intent, connection, Context.BIND_AUTO_CREATE)
+            synchronized(serviceLock) {
+                pendingStop = false
+                if (isServiceRunning || isServiceBinding) return
+                isServiceBinding = true
+                runCatching {
+                        Intent(context.applicationContext, DownloadService::class.java).also {
+                            intent ->
+                            context.applicationContext.bindService(
+                                intent,
+                                connection,
+                                Context.BIND_AUTO_CREATE,
+                            )
+                        }
+                    }
+                    .onFailure {
+                        isServiceBinding = false
+                        it.printStackTrace()
+                    }
             }
         }
 
         fun stopService() {
-            if (!isServiceRunning) return
-            try {
-                isServiceRunning = false
-                context.applicationContext.run { unbindService(connection) }
-            } catch (e: Exception) {
-                e.printStackTrace()
+            synchronized(serviceLock) {
+                if (isServiceBinding) {
+                    pendingStop = true
+                    return
+                }
+                stopServiceLocked()
             }
         }
 
@@ -183,6 +229,7 @@ class App : Application() {
 
                 Directory.CUSTOM_COMMAND -> {
                     val path = FileUtil.getRealPath(uri)
+                    PreferenceUtil.encodeString(COMMAND_DIRECTORY, path)
                 }
 
                 Directory.SDCARD -> {

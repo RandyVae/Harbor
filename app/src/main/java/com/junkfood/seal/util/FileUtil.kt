@@ -136,6 +136,7 @@ object FileUtil {
                     DocumentsContract.getTreeDocumentId(this),
                 )
             }
+        var allCopied = true
         val res =
             tempPath.runCatching {
                 walkTopDown().forEach {
@@ -149,24 +150,41 @@ object FileUtil {
                             destDir,
                             mimeType,
                             it.name,
-                        ) ?: return@forEach
+                        )
+                    if (destUri == null) {
+                        allCopied = false
+                        return@forEach
+                    }
 
-                    val inputStream = it.inputStream()
-                    val outputStream =
-                        context.contentResolver.openOutputStream(destUri) ?: return@forEach
-                    inputStream.copyTo(outputStream)
-                    inputStream.closeQuietly()
-                    outputStream.closeQuietly()
+                    val outputStream = context.contentResolver.openOutputStream(destUri)
+                    if (outputStream == null) {
+                        allCopied = false
+                        return@forEach
+                    }
+                    it.inputStream().use { input ->
+                        outputStream.use { output -> input.copyTo(output) }
+                    }
                     uriList.add(destUri.toString())
+                }
+                check(allCopied && uriList.isNotEmpty()) {
+                    "Could not copy all downloaded files to the SD card."
                 }
                 uriList
             }
-        tempPath.deleteRecursively()
+        if (res.isSuccess) {
+            tempPath.deleteRecursively()
+        }
         return res
     }
 
     fun clearTempFiles(downloadDir: File): Int {
         var count = 0
+        val stagingDir = File(downloadDir, ".harbor-x-staging")
+        if (stagingDir.exists()) {
+            stagingDir.walkBottomUp().forEach {
+                if (it.isFile && it.delete()) count++ else if (it.isDirectory) it.delete()
+            }
+        }
         downloadDir.walkTopDown().forEach {
             if (it.isFile && !it.isHidden) {
                 if (it.delete()) count++
@@ -179,7 +197,8 @@ object FileUtil {
 
     fun Context.getConfigFile(suffix: String = "") = File(getConfigDirectory(), "config$suffix.txt")
 
-    fun Context.getCookiesFile() = File(getConfigDirectory(), "cookies.txt")
+    fun Context.getCookiesFile(): File =
+        File(filesDir, "cookies").apply { mkdirs() }.let { File(it, "cookies.txt") }
 
     fun getExternalTempDir() =
         File(getExternalDownloadDirectory(), "tmp").apply {

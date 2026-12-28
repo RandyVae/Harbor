@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -51,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -127,7 +129,10 @@ fun FormatPage(
     downloader: DownloaderV2 = koinInject(),
     onNavigateBack: () -> Unit = {},
 ) {
-    if (videoInfo.formats.isNullOrEmpty()) return
+    if (videoInfo.formats.isNullOrEmpty()) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
     val audioOnly = EXTRACT_AUDIO.getBoolean()
     val mergeAudioStream = MERGE_MULTI_AUDIO_STREAM.getBoolean()
     val subtitleLanguageRegex = SUBTITLE_LANGUAGE.getString()
@@ -291,7 +296,10 @@ private fun FormatPageImpl(
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
-    if (videoInfo.formats.isNullOrEmpty()) return
+    if (videoInfo.formats.isNullOrEmpty()) {
+        LaunchedEffect(Unit) { onNavigateBack() }
+        return
+    }
     val videoOnlyFormats =
         videoInfo.formats.filter { it.vcodec != "none" && it.acodec == "none" }.reversed()
     val audioOnlyFormats =
@@ -766,6 +774,10 @@ private fun FormatPageImpl(
                     clear()
                     addAll(subs)
                 }
+                selectedAutoCaptions.run {
+                    clear()
+                    addAll(autoSubs)
+                }
 
                 showSubtitleSelectionDialog = false
             },
@@ -797,7 +809,7 @@ private fun RenameDialog(
                     value = filename,
                     onValueChange = { filename = it },
                     label = { Text(text = stringResource(id = R.string.title)) },
-                    trailingIcon = { if (filename == initialValue) ClearButton { filename = "" } },
+                    trailingIcon = { if (filename.isNotEmpty()) ClearButton { filename = "" } },
                 )
             }
         },
@@ -1005,6 +1017,7 @@ private fun ClickableTextAction(
                 modifier
                     .clip(CircleShape)
                     .clickable(onClick = onClick)
+                    .heightIn(min = 48.dp)
                     .padding(vertical = 4.dp, horizontal = 12.dp),
         )
     }

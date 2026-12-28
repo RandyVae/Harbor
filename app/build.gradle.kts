@@ -50,7 +50,7 @@ android {
         applicationId = "com.harbor.downloader"
         minSdk = 24
         targetSdk = 37
-        versionCode = 200_050_400
+        versionCode = 201_000_400
         check(versionCode == currentVersionCode)
 
         versionName = baseVersionName
@@ -193,5 +193,7 @@ dependencies {
     testImplementation(libs.junit4)
     androidTestImplementation(libs.androidx.test.ext)
     androidTestImplementation(libs.androidx.test.espresso.core)
-    implementation(libs.androidx.compose.ui.tooling)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.compose.ui.test)
+    debugImplementation(libs.androidx.compose.ui.tooling)
 }

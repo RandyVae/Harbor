@@ -117,7 +117,7 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
         },
         content = {
             Column(Modifier.verticalScroll(rememberScrollState()).padding(it)) {
-                val downloadState = Task.DownloadState.Running(Job(), "", 0.8f)
+                val downloadState = remember { Task.DownloadState.Running(Job(), "", 0.8f) }
                 VideoCardV2(
                     modifier = Modifier.padding(18.dp).clearAndSetSemantics {},
                     title = stringResource(R.string.video_title_sample_text),
@@ -135,7 +135,7 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                 val pagerState =
                     rememberPagerState(
                         initialPage =
-                            if (LocalPaletteStyleIndex.current == STYLE_MONOCHROME) pageCount
+                            if (LocalPaletteStyleIndex.current == STYLE_MONOCHROME) pageCount - 1
                             else
                                 ColorList.indexOf(Color(LocalSeedColor.current)).run {
                                     if (this == -1) 0 else this
@@ -145,7 +145,7 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                     }
 
                 HorizontalPager(
-                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    modifier = Modifier.fillMaxWidth(),
                     state = pagerState,
                     contentPadding = PaddingValues(horizontal = 12.dp),
                 ) { page ->
@@ -161,6 +161,8 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                         val isSelected =
                             LocalPaletteStyleIndex.current == STYLE_MONOCHROME &&
                                 !LocalDynamicColorSwitch.current
+                        val monochromePalettes =
+                            remember { Color.Black.toTonalPalettes(PaletteStyle.Monochrome) }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.Center,
@@ -168,8 +170,7 @@ fun AppearancePreferences(onNavigateBack: () -> Unit, onNavigateTo: (String) -> 
                             ColorButtonImpl(
                                 modifier = Modifier,
                                 isSelected = { isSelected },
-                                tonalPalettes =
-                                    Color.Black.toTonalPalettes(PaletteStyle.Monochrome),
+                                tonalPalettes = monochromePalettes,
                                 onClick = {
                                     PreferenceUtil.switchDynamicColor(enabled = false)
                                     PreferenceUtil.modifyThemeSeedColor(

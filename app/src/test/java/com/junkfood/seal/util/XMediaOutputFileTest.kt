@@ -49,6 +49,34 @@ class XMediaOutputFileTest {
         )
     }
 
+    @Test
+    fun duplicateXVideoFromStagingMovesToNewDisambiguatedMp4Path() {
+        val root = kotlin.io.path.createTempDirectory("harbor-dup-video").toFile()
+        try {
+            val outputDir = File(root, "Harbor").apply { mkdir() }
+            val stagingDir = File(outputDir, ".harbor-x-staging/run2").apply { mkdirs() }
+            val existing = File(outputDir, "SpaceX [2080826996490199070].mp4").apply {
+                writeText("first")
+            }
+            val staged = File(stagingDir, "SpaceX [2080826996490199070].mp4").apply {
+                writeText("second")
+            }
+
+            val moved =
+                DownloadUtil.moveCompletedXMedia(
+                    downloadedFile = staged,
+                    outputDirectory = outputDir,
+                    baseName = staged.nameWithoutExtension,
+                )
+
+            assertEquals("SpaceX [2080826996490199070] (2).mp4", moved.name)
+            assertEquals("first", existing.readText())
+            assertEquals("second", moved.readText())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     @Test(expected = IllegalArgumentException::class)
     fun invalidFileExtensionsAreRejected() {
         DownloadUtil.xMediaOutputFileName(

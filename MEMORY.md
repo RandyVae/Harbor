@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`docs/harbor-205-handoff` @ `9d068560`（2026-12-28），未提交 4 个文件
+- Git：`feat/harbor-2.1.0-audit-remediation` @ `b4a13972`（2026-12-28），未提交 61 个文件
 - 权威记忆文件：
   - `docs/HANDOVER.md` — 项目交接（docs），最后更新 2026-12-28（今天）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 19:08 by `sync.py`
+- 最后同步：2026-12-28 20:11 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：按用户要求停止 Codex 软件开发，保留开发指南和交接记录，由 Antegrative 接手。
-- 当前阶段：已发布 v2.0.5，应用基线为 9d068560，沿用 Harbor 原正式签名。交接仅涉及文档。
-- 进行中：没有进行中的软件改动、构建或发版任务。
-- 下一步：接手方先读 docs/HANDOVER.md 和 docs/DEVELOPMENT.md，按用户安排复核侧栏返回与重复下载。
-- 阻塞与边界：正式包侧栏关闭检测首轮 0/5、重试 5/5，尚无实体机流畅度结论。同一视频重复下载未观察到新路径，原因待查。已验证的 X 样本和验收边界见交接记录。
-- 最近一次更新：2026-12-28，Codex 整理交接。此工作区 harbor 为 RandyVae/Harbor，origin 为上游 Seal。
+- 当前目标：已完成 Harbor 全面代码审计（UI/架构/安全/工程）与阶段 1–3 全量整改，发布 Harbor v2.1.0（ARM64 `versionCode = 201000402`）。
+- 当前阶段：已合并至 `main` 并完成 Android 17 (API 37) 模拟器 Release R8 实测与发版。
+- 进行中：无。
+- 下一步：在实体机复核高刷流畅度；决策是否放弃 32-bit APK 以升级 MMKV 2.x 并跟进 `youtubedl-android` 的 16 KB 内存页对齐版本；视需要清理已退役死代码暴露出的 68 条 `UnusedResources` 与剩余多语言 Seal 残留。
+- 阻塞与边界：16 KB 对齐告警（`libaria2c.so`/`libffmpeg.so`/`libpython.so`/`libmmkv.so`）因保留 32-bit MMKV 1.3.12 约束暂未变更；模拟器 API 37 强制软件渲染（lavapipe/llvmpipe），无实体机帧率结论。
+- 最近一次更新：2026-12-28 by Antigravity (Gemini)。此工作区 `harbor` 为 RandyVae/Harbor，`origin` 为上游 Seal。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -31,6 +31,7 @@
 - 2026-12-26：启动器图标按用户指定改为简洁鸽子与穿身箭矢的非血腥线稿，保留薄荷绿底色并提供自适应单色层。
 - 2026-12-26：普通 Git 文件将安装包限制在 100 MB 内，通用 APK 约 160 MB，故仓库提供 62 MB arm64 debug 预览包并在 README 标注签名和包名。
 - 2026-12-26：错误页遗漏 X 媒体下载动作，X 元数据请求失败时执行异常导致闪退；增加动作到错误报告 URL 的回归测试，并通过模拟器验证 HTTP 403 展示为错误而非崩溃。
+- 2026-12-28：完成全面审计整改并发布 Harbor v2.1.0：移除硬编码上游 PAT 的赞助死代码与自动关闭 twitter/403 的 `Issue-Handler.yaml`；X 视频改走 `.harbor-x-staging/<uuid>` 暂存搬移以支持重复下载生成 `(2).mp4`；暂保留 MMKV 1.3.12 以维持 32-bit ABI 构建，16 KB 对齐列为后续决策项。
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
 
@@ -46,6 +47,9 @@
 - 2026-12-26：公开 X 视频默认请求 `bv*+ba/b`、合并为 MP4，并将 HLS 并发分片限制为 1。Android 17 模拟器实测确认下载文件保留了音频和视频轨。
 - 2026-12-26：Alpha.13 仍因长标题加 HLS 音轨 ID 超过 Android 单文件名长度上限而失败。yt-dlp `--trim-filenames` 仅针对 X 视频设置为 120 字符，并新增真实安装包下载回归。Alpha.14 实测通过，HLS 分片能写完，音视频合并后可完全解码。
 - 2026-12-26：Harbor 2.0.0 由独立 RSA-4096 发布证书签名，发布 APK 在上传前和从 GitHub 下载后均验签通过，SHA-256 完全一致。签名凭据保存在本机受限权限文件与 Keychain，未纳入仓库或 Release。
+- 2026-12-28：移除 `AppEntry.kt` 外层 `BackHandler` 依赖 `ModalDrawerSheet(drawerState)` 时，Android 17 模拟器实测左/右缘返回手势和系统返回键全部失败（2/5，仅遮罩和拖动通过）；改为移除 `ModalDrawerSheet` 重复 `drawerState` 参数并恢复 `BackHandler(enabled = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open)` 后复测 5/5 全通。
+- 2026-12-28：API 37 模拟器强制开启 `lavapipe`/`swangle` 软件渲染（`50th gpu percentile: 4950ms`），故模拟器 `gfxinfo` 的高 Janky 比例不代表实体机帧率。
+- 2026-12-28：Android `backup_rules.xml` / `data_extraction_rules.xml` 排除 MMKV 目录必须使用 `domain="file" path="mmkv/"` 而非 `sharedpref`。
 
 ## 权威来源（细节以这些文件为准）
 

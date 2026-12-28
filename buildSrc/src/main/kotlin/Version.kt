@@ -4,6 +4,10 @@ sealed class Version(val major: Int, val minor: Int, val patch: Int, val build: 
 
     class Alpha(versionMajor: Int, versionMinor: Int, versionPatch: Int, versionBuild: Int) :
         Version(versionMajor, versionMinor, versionPatch, versionBuild) {
+        init {
+            require(versionBuild in 0..9) { "Alpha build must be in 0..9 to avoid code overflow" }
+        }
+
         override val name: String
             get() = "${major}.${minor}.${patch}-alpha.$build"
 
@@ -13,6 +17,10 @@ sealed class Version(val major: Int, val minor: Int, val patch: Int, val build: 
 
     class Beta(versionMajor: Int, versionMinor: Int, versionPatch: Int, versionBuild: Int) :
         Version(versionMajor, versionMinor, versionPatch, versionBuild) {
+        init {
+            require(versionBuild in 0..9) { "Beta build must be in 0..9 to avoid code overflow" }
+        }
+
         override val name: String
             get() = "${major}.${minor}.${patch}-beta.$build"
 
@@ -35,6 +43,10 @@ sealed class Version(val major: Int, val minor: Int, val patch: Int, val build: 
         versionPatch: Int,
         versionBuild: Int,
     ) : Version(versionMajor, versionMinor, versionPatch, versionBuild) {
+        init {
+            require(versionBuild in 0..9) { "RC build must be in 0..9 to avoid code overflow" }
+        }
+
         override val name: String
             get() = "${major}.${minor}.${patch}-rc.$build"
 
@@ -57,4 +69,4 @@ private const val BETA = VARIANT * 2
 private const val RELEASE_CANDIDATE = VARIANT * 3
 
 val currentVersion: Version =
-    Version.Stable(versionMajor = 2, versionMinor = 0, versionPatch = 5)
+    Version.Stable(versionMajor = 2, versionMinor = 1, versionPatch = 0)
