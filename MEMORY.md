@@ -9,11 +9,13 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`docs/github-landing-overhaul` @ `b39a06ec`（2026-12-28），未提交 133 个文件
+- Git：`main` @ `6f58c9fd`（2026-12-28），未提交 0 个文件
 - 权威记忆文件：
+  - `.ai/HANDOFF.md` — 最新交接，最后更新 2026-12-28（今天）
   - `docs/HANDOVER.md` — 项目交接（docs），最后更新 2026-12-28（今天）
+  - `AGENTS.md` — Agent 协作规则（自动读取），最后更新 2026-12-28（今天）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 23:20 by `sync.py`
+- 最后同步：2026-12-28 23:34 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
