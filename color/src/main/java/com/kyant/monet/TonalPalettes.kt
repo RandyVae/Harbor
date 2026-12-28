@@ -7,7 +7,7 @@ import io.material.hct.Hct
 
 typealias TonalPalette = Map<Double, Color>
 
-class TonalPalettes(
+data class TonalPalettes(
     val keyColor: Color,
     val style: PaletteStyle = PaletteStyle.TonalSpot,
     private val accent1: TonalPalette,

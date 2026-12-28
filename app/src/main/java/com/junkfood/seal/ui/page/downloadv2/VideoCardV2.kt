@@ -27,9 +27,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Error
@@ -60,11 +62,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.junkfood.seal.R
 import com.junkfood.seal.download.Task
+import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.download.Task.DownloadState.Canceled
 import com.junkfood.seal.download.Task.DownloadState.Completed
 import com.junkfood.seal.download.Task.DownloadState.Error
@@ -120,6 +124,7 @@ fun VideoListItem(
     modifier: Modifier = Modifier,
     viewState: Task.ViewState,
     stateIndicator: @Composable (() -> Unit)? = null,
+    onItemClick: (() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
     with(viewState) {
@@ -131,6 +136,7 @@ fun VideoListItem(
             duration = duration,
             fileSizeApprox = fileSizeApprox,
             stateIndicator = stateIndicator,
+            onItemClick = onItemClick,
             onButtonClick = onButtonClick,
         )
     }
@@ -145,9 +151,13 @@ fun VideoListItem(
     duration: Int = 0,
     fileSizeApprox: Double = .0,
     stateIndicator: @Composable (() -> Unit)? = null,
+    onItemClick: (() -> Unit)? = null,
     onButtonClick: () -> Unit,
 ) {
-    Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    val rowModifier =
+        if (onItemClick != null) modifier.fillMaxWidth().clickable(onClick = onItemClick)
+        else modifier.fillMaxWidth()
+    Row(modifier = rowModifier, verticalAlignment = Alignment.Top) {
         // Share the available width on phones and cap the thumbnail on wider screens.
         Box(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(0.38f)) {
             ListItemImage(thumbnailModel = thumbnailModel)
@@ -228,7 +238,7 @@ fun VideoCardV2(
 ) {
     val containerColor =
         MaterialTheme.colorScheme.run {
-            if (LocalDarkTheme.current.isDarkTheme()) surfaceContainer else surfaceContainerLowest
+            if (LocalDarkTheme.current.isDarkTheme()) surfaceContainer else surfaceContainerLow
         }
 
     Card(
@@ -334,28 +344,40 @@ private fun TitleText(
         Text(
             text = title,
             style = MaterialTheme.typography.titleSmall,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             modifier = Modifier.padding(top = 3.dp),
             text = uploader,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
 private fun VideoInfoLabel(modifier: Modifier = Modifier, duration: Int, fileSizeApprox: Double) {
+    val label = buildString {
+        if (fileSizeApprox > 0.0) {
+            append(fileSizeApprox.toFileSizeText())
+        }
+        if (duration > 0) {
+            if (isNotEmpty()) append("  ")
+            append(duration.toDurationText())
+        }
+    }
+    if (label.isEmpty()) return
     Surface(
         modifier = modifier.padding(4.dp),
         color = LabelContainerColor,
         shape = MaterialTheme.shapes.extraSmall,
     ) {
-        val fileSizeText = fileSizeApprox.toFileSizeText()
-        val durationText = duration.toDurationText()
         Text(
             modifier = Modifier.padding(horizontal = 4.dp),
-            text = "$fileSizeText  $durationText",
+            text = label,
             style = MaterialTheme.typography.labelSmall,
             color = Color.White,
         )
@@ -478,13 +500,17 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
 
     val text =
         when (downloadState) {
-            is Canceled -> R.string.status_canceled
-            is Completed -> R.string.status_downloaded
-            is Error -> R.string.status_error
-            is FetchingInfo -> R.string.status_fetching_video_info
-            Idle -> R.string.status_enqueued
-            ReadyWithInfo -> R.string.status_enqueued
-            is Running -> R.string.status_downloading
+            is Canceled -> stringResource(R.string.status_canceled)
+            is Completed -> stringResource(R.string.status_downloaded)
+            is Error -> stringResource(R.string.status_error)
+            is FetchingInfo -> stringResource(R.string.status_fetching_video_info)
+            Idle -> stringResource(R.string.status_enqueued)
+            ReadyWithInfo -> stringResource(R.string.status_enqueued)
+            is Running -> {
+                val progress = queueProgress(downloadState.progress)
+                if (progress != null) "%.1f %%".format(progress * 100)
+                else stringResource(R.string.status_downloading)
+            }
         }
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         if (downloadState is Error) {
@@ -496,12 +522,7 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
             )
             Spacer(Modifier.width(4.dp))
         }
-        Text(
-            text = stringResource(id = text),
-            modifier = Modifier,
-            style = textStyle,
-            color = contentColor,
-        )
+        Text(text = text, modifier = Modifier, style = textStyle, color = contentColor)
     }
 }
 
@@ -509,6 +530,7 @@ private fun CardItemStateText(modifier: Modifier = Modifier, downloadState: Task
 fun ActionButton(
     modifier: Modifier = Modifier,
     downloadState: Task.DownloadState,
+    mediaKind: XMediaKind? = null,
     onActionPost: (UiAction) -> Unit,
 ) {
     AnimatedContent(
@@ -540,7 +562,7 @@ fun ActionButton(
                 }
             }
             is Completed -> {
-                PlayVideoButton(modifier = modifier) {
+                OpenMediaButton(modifier = modifier, mediaKind = mediaKind) {
                     onActionPost(UiAction.OpenFile(state.filePath))
                 }
             }
@@ -614,7 +636,17 @@ fun RestartButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
 }
 
 @Composable
-private fun PlayVideoButton(modifier: Modifier = Modifier, onClick: () -> Unit) {
+private fun OpenMediaButton(
+    modifier: Modifier = Modifier,
+    mediaKind: XMediaKind? = null,
+    onClick: () -> Unit,
+) {
+    val icon =
+        when (mediaKind) {
+            XMediaKind.IMAGE -> Icons.Outlined.Image
+            XMediaKind.GIF -> Icons.AutoMirrored.Outlined.OpenInNew
+            else -> Icons.Rounded.PlayArrow
+        }
     FilledIconButton(
         onClick = onClick,
         modifier = modifier.size(IconButtonSize),
@@ -625,7 +657,7 @@ private fun PlayVideoButton(modifier: Modifier = Modifier, onClick: () -> Unit) 
             ),
     ) {
         Icon(
-            imageVector = Icons.Rounded.PlayArrow,
+            imageVector = icon,
             contentDescription = stringResource(R.string.open_file),
             modifier = Modifier.size(IconSize),
         )

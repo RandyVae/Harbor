@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -23,6 +24,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
@@ -69,6 +72,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -149,13 +153,23 @@ private fun InputUrlPageImpl(
 ) {
 
     var url by rememberSaveable(initialUrl) { mutableStateOf(initialUrl) }
-    var selectedXMediaKind by rememberSaveable(url) { mutableStateOf<XMediaKind?>(null) }
     var showPasteDialog by remember { mutableStateOf(false) }
     var showSavedUrlDialog by remember { mutableStateOf(false) }
     val xPostUrl = remember(url) { xPostUrlFromText(url.trim()) }
+    var selectedXMediaKind by rememberSaveable(xPostUrl) { mutableStateOf<XMediaKind?>(null) }
     val isXStatus = xPostUrl != null
+    val submit: () -> Unit = {
+        if (url.isNotBlank()) {
+            val normalizedUrl = xPostUrl ?: url.trim()
+            if (isXStatus) {
+                onActionPost(mediaInputAction(normalizedUrl, selectedXMediaKind))
+            } else {
+                onActionPost(mediaInputAction(normalizedUrl, null))
+            }
+        }
+    }
 
-    Column(modifier = modifier.verticalScroll(rememberScrollState())) {
+    Column(modifier = modifier.imePadding().verticalScroll(rememberScrollState())) {
         Header(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 32.dp),
             title = stringResource(R.string.new_task),
@@ -167,6 +181,8 @@ private fun InputUrlPageImpl(
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp).padding(horizontal = 32.dp),
             label = { Text(stringResource(R.string.media_url)) },
             maxLines = 3,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { submit() }),
             trailingIcon = {
                 if (url.isNotEmpty()) {
                     ClearButton { url = "" }
@@ -278,22 +294,20 @@ private fun InputUrlPageImpl(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    androidx.compose.material3.FilterChip(
-                        selected = selectedXMediaKind == null,
-                        onClick = { selectedXMediaKind = null },
-                        label = { Text(stringResource(R.string.auto)) },
-                    )
+                    val mediaChoices: List<Pair<XMediaKind?, String>> =
+                        listOf(null to stringResource(R.string.auto)) +
+                            XMediaKind.entries.map { it to it.label() }
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        XMediaKind.entries.forEachIndexed { index, mediaKind ->
+                        mediaChoices.forEachIndexed { index, (mediaKind, label) ->
                             SegmentedButton(
                                 selected = selectedXMediaKind == mediaKind,
                                 onClick = { selectedXMediaKind = mediaKind },
                                 shape =
                                     SegmentedButtonDefaults.itemShape(
                                         index = index,
-                                        count = XMediaKind.entries.size,
+                                        count = mediaChoices.size,
                                     ),
-                                label = { Text(mediaKind.label()) },
+                                label = { Text(label, maxLines = 1, softWrap = false) },
                             )
                         }
                     }
@@ -314,14 +328,9 @@ private fun InputUrlPageImpl(
             FilledButtonWithIcon(
                 icon = Icons.AutoMirrored.Outlined.ArrowForward,
                 text = stringResource(if (isXStatus) R.string.download else R.string.proceed),
-            ) {
-                val normalizedUrl = xPostUrl ?: url.trim()
-                if (isXStatus) {
-                    onActionPost(mediaInputAction(normalizedUrl, selectedXMediaKind))
-                } else {
-                    onActionPost(mediaInputAction(normalizedUrl, null))
-                }
-            }
+                enabled = url.isNotBlank(),
+                onClick = submit,
+            )
         }
     }
     if (showPasteDialog) {
@@ -513,8 +522,6 @@ private fun DialogSingleChoiceItemVariant(
     }
 }
 
-@Composable fun SavedURLsDialog(modifier: Modifier = Modifier) {}
-
 @Preview
 @Composable
 private fun SavedUrlPreview() {
@@ -532,8 +539,10 @@ private fun SavedUrlDialogImpl(
     onActionPost: (Action) -> Unit,
     onDismissRequest: () -> Unit,
 ) {
-    if (urls.isEmpty()) {
-        onDismissRequest()
+    LaunchedEffect(urls.isEmpty()) {
+        if (urls.isEmpty()) {
+            onDismissRequest()
+        }
     }
     var selectedUrl: String? by remember(urls.size) { mutableStateOf(null) }
     val hapticFeedback = LocalHapticFeedback.current
@@ -550,7 +559,10 @@ private fun SavedUrlDialogImpl(
                 text = stringResource(R.string.proceed),
                 enabled = selectedUrl != null,
             ) {
-                onActionPost(Action.ProceedWithURLs(listOf(selectedUrl!!)))
+                selectedUrl?.let {
+                    onActionPost(Action.ProceedWithURLs(listOf(it)))
+                    onDismissRequest()
+                }
             }
         },
         text = {

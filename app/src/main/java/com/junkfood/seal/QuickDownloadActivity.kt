@@ -85,8 +85,6 @@ class QuickDownloadActivity : ComponentActivity() {
             return
         }
 
-        App.startService()
-
         enableEdgeToEdge()
 
         window.run {
@@ -95,11 +93,6 @@ class QuickDownloadActivity : ComponentActivity() {
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
             )
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
-            } else {
-                setType(WindowManager.LayoutParams.TYPE_SYSTEM_ALERT)
-            }
         }
 
         if (Build.VERSION.SDK_INT < 33) {
@@ -115,7 +108,11 @@ class QuickDownloadActivity : ComponentActivity() {
         setContent {
             val viewModel = shareViewModel
             val ownerGeneration = shareGeneration
-            SettingsProvider(calculateWindowSizeClass(this).widthSizeClass) {
+            val windowSizeClass = calculateWindowSizeClass(this)
+            SettingsProvider(
+                windowWidthSizeClass = windowSizeClass.widthSizeClass,
+                windowHeightSizeClass = windowSizeClass.heightSizeClass,
+            ) {
                 SealTheme(
                     darkTheme = LocalDarkTheme.current.isDarkTheme(),
                     isHighContrastModeEnabled = LocalDarkTheme.current.isHighContrastModeEnabled,

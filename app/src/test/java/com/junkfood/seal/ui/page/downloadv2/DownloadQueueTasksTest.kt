@@ -57,13 +57,15 @@ class DownloadQueueTasksTest {
         val video = task("video")
         val gif = task("gif")
         val image = task("image")
-        val audio = task("audio")
+        val audio = task("audio", preferences.copy(extractAudio = true))
+        val pending = task("pending")
         val states =
             linkedMapOf(
                 video to state(Idle, Task.ViewState(mediaKind = XMediaKind.VIDEO)),
                 gif to state(Idle, Task.ViewState(mediaKind = XMediaKind.GIF)),
                 image to state(Idle, Task.ViewState(mediaKind = XMediaKind.IMAGE)),
                 audio to state(Idle),
+                pending to state(Idle),
             )
 
         assertEquals(
@@ -81,8 +83,10 @@ class DownloadQueueTasksTest {
         assertEquals(1f, queueProgress(1.25f))
     }
 
-    private fun task(name: String) =
-        Task(url = "https://example.com/$name", preferences = preferences, id = name)
+    private fun task(
+        name: String,
+        taskPreferences: DownloadUtil.DownloadPreferences = preferences,
+    ) = Task(url = "https://example.com/$name", preferences = taskPreferences, id = name)
 
     private fun state(
         downloadState: Task.DownloadState,

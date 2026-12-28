@@ -5,6 +5,30 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.1.0] - 2026-12-28
+
+### Security
+
+- Remove the dead legacy sponsor module (`SponsorUtil`, `SponsorData`, `SponsorItem`, `SponsorPage`) and its embedded upstream GitHub token.
+- Move generated `cookies.txt` out of shared `cacheDir` into `filesDir/cookies/cookies.txt`, write it only when cookies are enabled, and exclude cookies, Room database, and MMKV files from backup rules (`backup_rules.xml`, `data_extraction_rules.xml`).
+- Remove unused `REQUEST_INSTALL_PACKAGES` permission, explicitly mark `NotificationActionReceiver` as `exported="false"`, and log full yt-dlp commands only in debug builds.
+- Enforce a 100 MB size cap and reject `image/svg+xml` on direct image downloads.
+
+### Fixed
+
+- **Navigation drawer & smoothness**: Remove hardcoded `360.dp` width from `ModalDrawerSheet` so narrow screens retain a tappable scrim; remove the conflicting `BackHandler` shadowing Material 3 predictive back; track `drawerState.targetValue == Open` for gestures; run drawer item navigation strictly after dismissal completes; memoize `TonalPalettes`, theme color schemes, and Coil `ImageRequest`s; update status and navigation bar appearance via `WindowCompat.getInsetsController`.
+- **Duplicate X video downloads**: Stage yt-dlp X video downloads in `.harbor-x-staging/<uuid>` and atomically move completed outputs with ` (2)` collision disambiguation so re-downloading the same post always produces a new file path without silently skipping.
+- **Download engine concurrency & history**: Launch `download()` and `execute()` lazily on `Dispatchers.IO` before transitioning to `Running`; lock `doYourWork()` and safely guard task lookups; allow cancelling in-flight tasks before process registration; strip transient progress fields from MMKV backup snapshots; guard backup restore against overwriting newly enqueued tasks; fix swapped fetch/download error notification strings; record X images, GIFs, direct media, and fallback videos in Download History.
+- **Other bugs**: Respect the Audio/Video toggle in playlist and multi-URL confirmation; preserve selected auto-generated captions; close `FormatPage` cleanly when formats are empty; fix `FormatItem.containsAudio()`; fix `DatabaseUtil` backup template import filtering; isolate concurrent custom command `config_*.txt` files; avoid `--download-archive` substring false positives; close streams and retain temp files on failed SD-card moves; remove `MainActivity` `App.context` overwrite and handle cold-start `ACTION_VIEW`; remove `QuickDownloadActivity` overlay window type and unconditional service bind; chain the previous `UncaughtExceptionHandler`; protect `YtdlpUpdater` while `DownloaderV2` tasks are active; fix `AppearancePreferences` initial pager index and `SavedUrlDialogImpl` dismissal; restore `SourceFile,LineNumberTable` in Release R8; add stable `@SerialName` annotations to serialized `Task` types; validate pre-release `build` numbers in `Version.kt`.
+
+### Changed
+
+- Unify X media selection into a 4-segment `Auto | Video | Images | GIF` control, enable IME Go submission, disable empty-URL submission, and preserve manual media choice when editing whitespace.
+- Hide `0:00` / `0.00 MB` badges on media without duration or size, show completion icons matching the media type, improve light-mode card separation, clamp card titles, show percentages on grid cards, and allow direct row taps in queue list view.
+- Refresh download preferences when opening the sheet, make the entire clipboard automation card toggleable, rename the duplicate drawer section to `Quick settings`, and stop counting unresolved tasks as audio.
+- Add light-mode high-contrast tokens, restore TalkBack reachability on history menus and theme pickers, and enlarge sub-48dp touch targets.
+- Point About and Troubleshooting links to `RandyVae/Harbor`, remove Seal community links, disable the unconfigured auto-update toggle, complete Traditional Chinese Harbor strings, and retire unreachable legacy v1 UI pages and harmful upstream GitHub workflows.
+
 ## [Harbor 2.0.5] - 2026-12-28
 
 ### Fixed

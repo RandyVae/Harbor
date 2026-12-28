@@ -10,6 +10,7 @@ import com.junkfood.seal.util.toHttpsUrl
 import java.security.MessageDigest
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -60,11 +61,14 @@ data class Task(
     @Serializable
     sealed interface TypeInfo {
 
-        @Serializable data class Playlist(val index: Int = 0) : TypeInfo
-
-        @Serializable data class CustomCommand(val template: CommandTemplate) : TypeInfo
+        @Serializable @SerialName("playlist") data class Playlist(val index: Int = 0) : TypeInfo
 
         @Serializable
+        @SerialName("custom_command")
+        data class CustomCommand(val template: CommandTemplate) : TypeInfo
+
+        @Serializable
+        @SerialName("x_media")
         data class XMedia(
             val mediaUrl: String,
             val mediaKind: XMediaKind,
@@ -75,7 +79,7 @@ data class Task(
             val isDirectMedia: Boolean = false,
         ) : TypeInfo
 
-        @Serializable data object URL : TypeInfo
+        @Serializable @SerialName("url") data object URL : TypeInfo
     }
 
     @Serializable
@@ -99,9 +103,10 @@ data class Task(
             val action: RestartableAction
         }
 
-        @Serializable data object Idle : DownloadState
+        @Serializable @SerialName("idle") data object Idle : DownloadState
 
         @Serializable
+        @SerialName("fetching_info")
         data class FetchingInfo(
             @Transient override val job: Job = Job(),
             override val taskId: String,
@@ -109,9 +114,10 @@ data class Task(
             override val action: RestartableAction = RestartableAction.FetchInfo
         }
 
-        @Serializable data object ReadyWithInfo : DownloadState
+        @Serializable @SerialName("ready_with_info") data object ReadyWithInfo : DownloadState
 
         @Serializable
+        @SerialName("running")
         data class Running(
             @Transient override val job: Job = Job(),
             override val taskId: String,
@@ -122,16 +128,18 @@ data class Task(
         }
 
         @Serializable
+        @SerialName("canceled")
         data class Canceled(override val action: RestartableAction, val progress: Float? = null) :
             DownloadState, Restartable
 
         @Serializable
+        @SerialName("error")
         data class Error(
             @Transient val throwable: Throwable = Throwable(),
             override val action: RestartableAction,
         ) : DownloadState, Restartable
 
-        @Serializable data class Completed(val filePath: String?) : DownloadState
+        @Serializable @SerialName("completed") data class Completed(val filePath: String?) : DownloadState
 
         override fun compareTo(other: DownloadState): Int {
             return ordinal - other.ordinal
@@ -152,9 +160,9 @@ data class Task(
 
     @Serializable
     sealed interface RestartableAction {
-        @Serializable data object FetchInfo : RestartableAction
+        @Serializable @SerialName("fetch_info") data object FetchInfo : RestartableAction
 
-        @Serializable data object Download : RestartableAction
+        @Serializable @SerialName("download") data object Download : RestartableAction
     }
 
     @Serializable
@@ -186,7 +194,7 @@ data class Task(
                     thumbnailUrl =
                         media.thumbnailUrl.ifBlank {
                             if (media.mediaKind == XMediaKind.IMAGE) media.mediaUrl else ""
-                        },
+                        }.ifBlank { null },
                     mediaKind = media.mediaKind,
                 )
 

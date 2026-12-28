@@ -125,7 +125,7 @@ fun FormatVideoPreview(
         }
         var expanded by remember { mutableStateOf(false) }
         Box(modifier = Modifier.align(Alignment.BottomEnd)) {
-            IconButton(onClick = { expanded = true }, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { expanded = true }) {
                 Icon(
                     imageVector = Icons.Outlined.MoreVert,
                     stringResource(id = R.string.show_more_actions),
@@ -215,7 +215,7 @@ fun SuggestedFormatItem(
     val duration = videoInfo.duration ?: 0.0
 
     val containsVideo = requestedFormats.any { it.containsVideo() }
-    val containsAudio = requestedFormats.any { it.containsVideo() }
+    val containsAudio = requestedFormats.any { it.containsAudio() }
 
     val title = requestedFormats.joinToString(separator = " + ") { it.format.toString() }
 

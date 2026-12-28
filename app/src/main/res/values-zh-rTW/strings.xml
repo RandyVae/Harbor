@@ -289,7 +289,7 @@
     <string name="sponsor_desc">透過在 GitHub 上贊助以支持此應用程式</string>
     <string name="feedback">意見反應</string>
     <string name="sponsors">贊助</string>
-    <string name="sponsor_msg">Seal 永遠提供眾人免費使用並開放原始碼。若您悅納，請考慮在 GitHub 上贊助我！</string>
+    <string name="sponsor_msg">Harbor 是基於 Seal 衍生的免費開源項目，如需贊助上游項目請瀏覽原倉庫。</string>
     <string name="no_downloaded_media">沒有已下載的媒體</string>
     <string name="beta_features">Beta</string>
     <string name="enable_experimental_feature">確定要啟用實驗性功能？</string>
@@ -450,4 +450,18 @@
     <string name="saved_urls">已儲存的連結</string>
     <string name="add_new_url">新增新連結</string>
     <string name="add_to">新增至 %1$s</string>
+    <string name="quick_settings">快捷設定</string>
+    <string name="retry">重試</string>
+    <string name="package_name">套件名稱</string>
+    <string name="auto_clipboard_short">自動下載</string>
+    <string name="auto_clipboard_label">自動讀取剪貼簿連結並下載</string>
+    <string name="clipboard_off_hint">自動下載已關閉。你可以手動新增連結，或將貼文分享到 Harbor。</string>
+    <string name="add_link_manually">手動新增連結</string>
+    <string name="clipboard_auto_download_title">剪貼簿自動下載</string>
+    <string name="clipboard_auto_download_summary">複製連結並返回 Harbor，自動開始下載。</string>
+    <string name="clipboard_auto_download_paused">開啟後，Harbor 開啟時會自動識別剪貼簿連結。</string>
+    <string name="clipboard_link_detected">已從剪貼簿取得連結</string>
+    <string name="no_downloads_match_filter">沒有符合條件的下載</string>
+    <string name="try_another_queue_filter">試試上方其他狀態篩選。</string>
+    <string name="harbor_updates_unconfigured">Harbor 尚未設定應用程式內更新發佈渠道，請透過 GitHub Releases 取得最新版本。</string>
 </resources>

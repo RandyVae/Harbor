@@ -291,19 +291,26 @@ object XMediaResolver {
         return results.mapNotNull(::supportedVideoUrl).distinct()
     }
 
-    private fun JsonObject.mediaDetails(): List<JsonObject> =
-        listOf("mediaDetails", "extended_entities", "quoted_tweet")
-            .flatMap { key ->
-                val element = this[key]
-                when (key) {
-                    "extended_entities" ->
-                        element?.jsonObjectOrNull()?.get("media").asArray().orEmpty()
-                    "quoted_tweet" ->
-                        element?.jsonObjectOrNull()?.get("mediaDetails").asArray().orEmpty()
-                    else -> element.asArray().orEmpty()
+    private fun JsonObject.mediaDetails(): List<JsonObject> {
+        val primary =
+            listOf("mediaDetails", "extended_entities")
+                .flatMap { key ->
+                    val element = this[key]
+                    when (key) {
+                        "extended_entities" ->
+                            element?.jsonObjectOrNull()?.get("media").asArray().orEmpty()
+                        else -> element.asArray().orEmpty()
+                    }
                 }
-            }
+                .mapNotNull { element -> element.jsonObjectOrNull() }
+        if (primary.isNotEmpty()) return primary
+        return this["quoted_tweet"]
+            ?.jsonObjectOrNull()
+            ?.get("mediaDetails")
+            .asArray()
+            .orEmpty()
             .mapNotNull { element -> element.jsonObjectOrNull() }
+    }
 
     private fun JsonObject.mediaType(): String =
         (this["type"] ?: this["media_type"])?.jsonPrimitive?.contentOrNull.orEmpty().lowercase()

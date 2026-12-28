@@ -440,12 +440,6 @@ fun VideoListPage(viewModel: VideoListViewModel = koinViewModel(), onNavigateBac
                 }
             }
 
-        val cellCount =
-            when (LocalWindowWidthState.current) {
-                WindowWidthSizeClass.Expanded -> 2
-                else -> 1
-            }
-        val span: (LazyGridItemSpanScope) -> GridItemSpan = { GridItemSpan(cellCount) }
         LazyColumn(modifier = Modifier, state = lazyListState, contentPadding = innerPadding) {
             if (fullVideoList.isNotEmpty()) {
                 item {

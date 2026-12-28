@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -82,16 +83,19 @@ fun NavigationDrawer(
     content: @Composable () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
+    val drawerOpenOrOpening = drawerState.isOpen || drawerState.targetValue == DrawerValue.Open
 
     when (windowWidth) {
         WindowWidthSizeClass.Compact,
         WindowWidthSizeClass.Medium -> {
             ModalNavigationDrawer(
                 // Material also gates scrim taps and swipe-to-close on this flag.
-                gesturesEnabled = gesturesEnabled || drawerState.isOpen,
+                gesturesEnabled = gesturesEnabled || drawerOpenOrOpening,
                 drawerState = drawerState,
                 drawerContent = {
-                    ModalDrawerSheet(drawerState = drawerState, modifier = modifier.width(360.dp)) {
+                    ModalDrawerSheet(
+                        modifier = modifier.widthIn(max = 360.dp),
+                    ) {
                         NavigationDrawerSheetContent(
                             modifier = Modifier,
                             currentRoute = currentRoute,
@@ -107,10 +111,12 @@ fun NavigationDrawer(
         }
         WindowWidthSizeClass.Expanded -> {
             ModalNavigationDrawer(
-                gesturesEnabled = drawerState.isOpen,
+                gesturesEnabled = drawerOpenOrOpening,
                 drawerState = drawerState,
                 drawerContent = {
-                    ModalDrawerSheet(drawerState = drawerState, modifier = modifier.width(360.dp)) {
+                    ModalDrawerSheet(
+                        modifier = modifier.widthIn(max = 360.dp),
+                    ) {
                         NavigationDrawerSheetContent(
                             modifier = Modifier,
                             currentRoute = currentRoute,
@@ -151,7 +157,7 @@ fun NavigationDrawer(
                             Spacer(Modifier.weight(1f))
                         }
                     }
-                    content()
+                    Box(modifier = Modifier.weight(1f)) { content() }
                 }
             }
         }
@@ -180,41 +186,69 @@ fun NavigationDrawerSheetContent(
         ProvideTextStyle(MaterialTheme.typography.labelLarge) {
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.download_queue)) },
-                icon = { Icon(Icons.Filled.Download, null) },
+                icon = {
+                    Icon(
+                        if (currentRoute == Route.HOME) Icons.Filled.Download
+                        else Icons.Outlined.Download,
+                        null,
+                    )
+                },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.HOME) }
+                    scope.launch {
+                        onDismissRequest()
+                        onNavigateToRoute(Route.HOME)
+                    }
                 },
                 selected = currentRoute == Route.HOME,
             )
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.downloads_history)) },
-                icon = { Icon(Icons.Outlined.Subscriptions, null) },
+                icon = {
+                    Icon(
+                        if (currentRoute == Route.DOWNLOADS) Icons.Filled.Subscriptions
+                        else Icons.Outlined.Subscriptions,
+                        null,
+                    )
+                },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.DOWNLOADS) }
+                    scope.launch {
+                        onDismissRequest()
+                        onNavigateToRoute(Route.DOWNLOADS)
+                    }
                 },
                 selected = currentRoute == Route.DOWNLOADS,
             )
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.custom_command)) },
-                icon = { Icon(Icons.Outlined.Terminal, null) },
+                icon = {
+                    Icon(
+                        if (currentRoute == Route.TASK_LIST) Icons.Filled.Terminal
+                        else Icons.Outlined.Terminal,
+                        null,
+                    )
+                },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.TASK_LIST) }
+                    scope.launch {
+                        onDismissRequest()
+                        onNavigateToRoute(Route.TASK_LIST)
+                    }
                 },
                 selected = currentRoute == Route.TASK_LIST,
             )
             NavigationDrawerItem(
                 label = { Text(stringResource(R.string.settings)) },
-                icon = { Icon(Icons.Outlined.Settings, null) },
+                icon = {
+                    Icon(
+                        if (currentRoute == Route.SETTINGS_PAGE) Icons.Filled.Settings
+                        else Icons.Outlined.Settings,
+                        null,
+                    )
+                },
                 onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.SETTINGS) }
+                    scope.launch {
+                        onDismissRequest()
+                        onNavigateToRoute(Route.SETTINGS_PAGE)
+                    }
                 },
                 selected = currentRoute == Route.SETTINGS_PAGE,
             )
@@ -227,7 +261,7 @@ fun NavigationDrawerSheetContent(
                     verticalArrangement = Arrangement.Center,
                 ) {
                     Text(
-                        stringResource(R.string.settings),
+                        stringResource(R.string.quick_settings),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.tertiary,
                         modifier = Modifier,
@@ -238,11 +272,10 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.general_settings)) },
                     icon = { Icon(Icons.Rounded.SettingsApplications, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion {
-                                onNavigateToRoute(Route.GENERAL_DOWNLOAD_PREFERENCES)
-                            }
+                        scope.launch {
+                            onDismissRequest()
+                            onNavigateToRoute(Route.GENERAL_DOWNLOAD_PREFERENCES)
+                        }
                     },
                     selected = currentRoute == Route.GENERAL_DOWNLOAD_PREFERENCES,
                 )
@@ -251,9 +284,10 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.download_directory)) },
                     icon = { Icon(Icons.Rounded.Folder, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.DOWNLOAD_DIRECTORY) }
+                        scope.launch {
+                            onDismissRequest()
+                            onNavigateToRoute(Route.DOWNLOAD_DIRECTORY)
+                        }
                     },
                     selected = currentRoute == Route.DOWNLOAD_DIRECTORY,
                 )
@@ -262,9 +296,10 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.cookies)) },
                     icon = { Icon(Icons.Rounded.Cookie, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.COOKIE_PROFILE) }
+                        scope.launch {
+                            onDismissRequest()
+                            onNavigateToRoute(Route.COOKIE_PROFILE)
+                        }
                     },
                     selected = currentRoute == Route.COOKIE_PROFILE,
                 )
@@ -273,9 +308,10 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.trouble_shooting)) },
                     icon = { Icon(Icons.Rounded.BugReport, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.TROUBLESHOOTING) }
+                        scope.launch {
+                            onDismissRequest()
+                            onNavigateToRoute(Route.TROUBLESHOOTING)
+                        }
                     },
                     selected = currentRoute == Route.TROUBLESHOOTING,
                 )
@@ -284,9 +320,10 @@ fun NavigationDrawerSheetContent(
                     label = { Text(stringResource(R.string.about)) },
                     icon = { Icon(Icons.Rounded.Info, null) },
                     onClick = {
-                        scope
-                            .launch { onDismissRequest() }
-                            .invokeOnCompletion { onNavigateToRoute(Route.ABOUT) }
+                        scope.launch {
+                            onDismissRequest()
+                            onNavigateToRoute(Route.ABOUT)
+                        }
                     },
                     selected = currentRoute == Route.ABOUT,
                 )

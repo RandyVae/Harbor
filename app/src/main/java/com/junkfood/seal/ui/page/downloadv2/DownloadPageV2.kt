@@ -41,6 +41,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -99,6 +100,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -207,6 +209,7 @@ internal fun visibleQueueTasks(entries: Map<Task, Task.State>, filter: Filter): 
 
 internal fun queueMediaCounts(tasks: List<Task>, states: Map<Task, Task.State>): QueueMediaCounts {
     var videos = 0
+    var audios = 0
     var images = 0
     var gifs = 0
     tasks.forEach { task ->
@@ -216,11 +219,13 @@ internal fun queueMediaCounts(tasks: List<Task>, states: Map<Task, Task.State>):
             viewState.mediaKind == XMediaKind.GIF -> gifs++
             viewState.mediaKind == XMediaKind.VIDEO || !viewState.videoFormats.isNullOrEmpty() ->
                 videos++
+            !viewState.audioOnlyFormats.isNullOrEmpty() || task.preferences.extractAudio ->
+                audios++
         }
     }
     return QueueMediaCounts(
         video = videos,
-        audio = tasks.size - videos - images - gifs,
+        audio = audios,
         image = images,
         gif = gifs,
     )
@@ -339,6 +344,7 @@ fun DownloadPageV2(
 
     LaunchedEffect(sheetValue) {
         if (sheetValue == DownloadDialogViewModel.SheetValue.Expanded) {
+            preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
             // A new share can arrive while the previous dialog is still sliding out.
             if (showDialog) sheetState.show() else showDialog = true
         } else if (showDialog) {
@@ -609,6 +615,7 @@ fun DownloadPageImplV2(
                                             ActionButton(
                                                 modifier = Modifier,
                                                 downloadState = state.downloadState,
+                                                mediaKind = mediaKind,
                                             ) {
                                                 onActionPost(task, it)
                                             }
@@ -640,6 +647,15 @@ fun DownloadPageImplV2(
                                             modifier = Modifier.padding(top = 3.dp),
                                             downloadState = state.downloadState,
                                         )
+                                    },
+                                    onItemClick = {
+                                        when (val ds = state.downloadState) {
+                                            is Completed ->
+                                                onActionPost(task, UiAction.OpenFile(ds.filePath))
+                                            is Canceled,
+                                            is Error -> onActionPost(task, UiAction.Resume)
+                                            else -> showActionSheet(task)
+                                        }
                                     },
                                     onButtonClick = { showActionSheet(task) },
                                 )
@@ -739,6 +755,12 @@ private fun ClipboardAutomationCard(
         Row(
             modifier =
                 Modifier.fillMaxWidth()
+                    .toggleable(
+                        value = enabled,
+                        role = Role.Switch,
+                        onValueChange = onEnabledChange,
+                    )
+                    .semantics { contentDescription = toggleLabel }
                     .padding(start = 18.dp, end = 12.dp, top = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -774,11 +796,7 @@ private fun ClipboardAutomationCard(
                     )
                 }
             }
-            Switch(
-                checked = enabled,
-                onCheckedChange = onEnabledChange,
-                modifier = Modifier.semantics { contentDescription = toggleLabel },
-            )
+            Switch(checked = enabled, onCheckedChange = null)
         }
     }
 }
@@ -1018,95 +1036,6 @@ fun SubHeader(
                         stringResource(
                             if (isGridView) R.string.show_as_list else R.string.show_as_grid
                         ),
-                )
-            }
-        }
-    }
-}
-
-internal class DownloadPageV2Test {
-    private val mockDownloader =
-        object : DownloaderV2 {
-            private val map = mutableStateMapOf<Task, Task.State>()
-
-            init {
-                val viewState =
-                    Task.ViewState(title = "Sample title", uploader = "dummy video uploader")
-                val list =
-                    listOf(
-                        Task.State(Idle, null, viewState),
-                        Task.State(Canceled(Task.RestartableAction.Download), null, viewState),
-                        Task.State(Completed(null), null, viewState),
-                    )
-                map.run {
-                    repeat(9) {
-                        put(Task(url = "$it", preferences = PreferencesMock), list[it % 3])
-                    }
-                }
-                val scope = CoroutineScope(SupervisorJob())
-
-                scope.launch(Dispatchers.Default) {
-                    while (true) {
-                        delay(1000)
-                        val newEntries =
-                            map.toMap().map { (task, state) ->
-                                val newDownloadState =
-                                    when (state.downloadState) {
-                                        is Canceled -> Idle
-                                        is Completed -> Idle
-                                        is Error -> Idle
-                                        is FetchingInfo -> ReadyWithInfo
-                                        Idle -> FetchingInfo(Job(), task.id)
-                                        ReadyWithInfo -> Running(Job(), task.id)
-                                        is Running -> {
-                                            val preState: Running = state.downloadState
-                                            if (preState.progress >= 1f) Completed(null)
-                                            else preState.copy(progress = preState.progress + 0.1f)
-                                        }
-                                    }
-                                task to state.copy(downloadState = newDownloadState)
-                            }
-                        Snapshot.withMutableSnapshot {
-                            newEntries.forEach { (task, state) ->
-                                delay(100)
-                                map[task] = state
-                            }
-                        }
-                    }
-                }
-            }
-
-            override fun getTaskStateMap(): SnapshotStateMap<Task, Task.State> {
-                return map
-            }
-
-            override fun cancel(task: Task): Boolean {
-                return false
-            }
-
-            override fun restart(task: Task) {}
-
-            override fun enqueue(task: Task) {}
-
-            override fun enqueue(task: Task, state: Task.State) {}
-
-            override fun remove(task: Task): Boolean {
-                return true
-            }
-        }
-
-    @Composable
-    @Preview(name = "Light", uiMode = Configuration.UI_MODE_NIGHT_NO)
-    @Preview(name = "Tablet", device = "spec:width=600dp,height=800dp,dpi=240")
-    private fun Preview() {
-
-        val downloader: DownloaderV2 = mockDownloader
-        SealTheme {
-            Column() {
-                DownloadPageImplV2(
-                    taskDownloadStateMap = downloader.getTaskStateMap(),
-                    onActionPost = { task, state -> },
-                    onMenuOpen = {},
                 )
             }
         }
