@@ -2,6 +2,8 @@
 
 Harbor is an Android media downloader derived from [Seal](https://github.com/JunkFood02/Seal), with a Material 3 interface and support for public X/Twitter video, image, and animated GIF posts.
 
+[开发指南](docs/DEVELOPMENT.md) · [Antegrative 交接记录](docs/HANDOVER.md)
+
 ## Features
 
 - Download media from sites supported by yt-dlp.

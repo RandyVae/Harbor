@@ -9,21 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`fix/harbor-2.0.5-drawer-media` @ `5f6f3fb4`（2026-12-28），未提交 2 个文件
+- Git：`docs/harbor-205-handoff` @ `9d068560`（2026-12-28），未提交 4 个文件
 - 权威记忆文件：
-  - 未发现既有记忆文件（本文件即首份记忆）
+  - `docs/HANDOVER.md` — 项目交接（docs），最后更新 2026-12-28（今天）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 13:13 by `sync.py`
+- 最后同步：2026-12-28 19:08 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：维护 Harbor Android 17 下载器，提供稳定的 X 下载与清晰的剪贴板自动下载体验。
-- 当前阶段：Harbor 2.0.5 的 Android 17 验收完成。发布状态以 GitHub PR #3 和 v2.0.5 Release 为准。
-- 进行中：签名 ARM64 APK SHA-256 为 `780a11a1c00e5f3e0c84789fc1cedaccc9155dacb5987e8ddfa7bf272114e73e`，沿用 Harbor 原证书。编译 SDK 37.2，目标 37。67 项 JVM 与 12 项 Debug 仪器测试通过。Release lint 0 错误、183 警告、2 提示。
-- 下一步：跟进实体机侧栏帧耗时和重复下载同名视频的表现。
-- 阻塞与边界：R8 模拟器实测左右边缘、返回键、拖动、遮罩、横竖屏、窄宽窗口及 X 图片、GIF、视频文件解码。旧视频重复尝试未生成新路径，换新链接后验证。模拟器帧统计 Total frames rendered: 265 / Janky frames: 197 (74.34%)，受渲染方式影响，未承诺无掉帧。未穷举 yt-dlp 站点。整仓格式有存量问题，改动应用和测试文件已通过定向检查。
-- 最近一次更新：2026-12-28，Codex。PR #3 的打包内存问题已修正，实测证据见 docs/verification/2.0.5。
+- 当前目标：按用户要求停止 Codex 软件开发，保留开发指南和交接记录，由 Antegrative 接手。
+- 当前阶段：已发布 v2.0.5，应用基线为 9d068560，沿用 Harbor 原正式签名。交接仅涉及文档。
+- 进行中：没有进行中的软件改动、构建或发版任务。
+- 下一步：接手方先读 docs/HANDOVER.md 和 docs/DEVELOPMENT.md，按用户安排复核侧栏返回与重复下载。
+- 阻塞与边界：正式包侧栏关闭检测首轮 0/5、重试 5/5，尚无实体机流畅度结论。同一视频重复下载未观察到新路径，原因待查。已验证的 X 样本和验收边界见交接记录。
+- 最近一次更新：2026-12-28，Codex 整理交接。此工作区 harbor 为 RandyVae/Harbor，origin 为上游 Seal。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -51,7 +51,8 @@
 
 | 文件 | 作用 | 最后更新 |
 |---|---|---|
-| （无） | 本文件即首份记忆 | — |
+| [docs/HANDOVER.md](docs/HANDOVER.md) | 发布基线、风险、复现步骤与历史验收证据 | 2026-12-28 |
+| [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) | 代码入口、构建测试、验签与发布约定 | 2026-12-28 |
 
 ## 跨 Agent 规则
 
