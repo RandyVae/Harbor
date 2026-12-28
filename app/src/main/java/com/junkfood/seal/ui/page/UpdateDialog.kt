@@ -1,6 +1,11 @@
 package com.junkfood.seal.ui.page
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -29,6 +34,7 @@ import com.junkfood.seal.R
 import com.junkfood.seal.util.ToastUtil
 import com.junkfood.seal.util.UpdateUtil
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -43,30 +49,58 @@ fun UpdateDialog(onDismissRequest: () -> Unit, release: UpdateUtil.Release) {
     val resources = LocalResources.current
 
     val scope = rememberCoroutineScope()
+    var updateJob by remember { mutableStateOf<Job?>(null) }
+    val settingsLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()) {
+                UpdateUtil.installLatestApk(context)
+            }
+        }
+    val triggerInstall: () -> Unit = {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                !context.packageManager.canRequestPackageInstalls()
+        ) {
+            settingsLauncher.launch(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}"),
+                )
+            )
+        } else {
+            UpdateUtil.installLatestApk(context)
+        }
+    }
+    val displayTitle = release.name?.takeIf { it.isNotBlank() } ?: release.tagName.orEmpty()
     UpdateDialogImpl(
-        onDismissRequest = onDismissRequest,
-        title = release.name.toString(),
+        onDismissRequest = {
+            updateJob?.cancel()
+            onDismissRequest()
+        },
+        title = displayTitle,
         onConfirmUpdate = {
-            scope.launch(Dispatchers.IO) {
-                runCatching {
-                        UpdateUtil.downloadApk(release = release).collect { downloadStatus ->
-                            currentDownloadStatus = downloadStatus
-                            if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                                    UpdateUtil.installLatestApk()
+            updateJob?.cancel()
+            updateJob =
+                scope.launch(Dispatchers.IO) {
+                    runCatching {
+                            UpdateUtil.downloadApk(context = context, release = release).collect {
+                                downloadStatus ->
+                                currentDownloadStatus = downloadStatus
+                                if (downloadStatus is UpdateUtil.DownloadStatus.Finished) {
+                                    triggerInstall()
                                 }
                             }
                         }
-                    }
-                    .onFailure {
-                        it.printStackTrace()
-                        currentDownloadStatus = UpdateUtil.DownloadStatus.NotYet
-                        ToastUtil.makeToastSuspend(resources.getString(R.string.app_update_failed))
-                        return@launch
-                    }
-            }
+                        .onFailure {
+                            it.printStackTrace()
+                            currentDownloadStatus = UpdateUtil.DownloadStatus.NotYet
+                            ToastUtil.makeToastSuspend(
+                                resources.getString(R.string.app_update_failed)
+                            )
+                        }
+                }
         },
-        releaseNote = release.body.toString(),
+        releaseNote = release.body.orEmpty(),
         downloadStatus = currentDownloadStatus,
     )
 }

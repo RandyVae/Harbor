@@ -49,7 +49,6 @@ import com.junkfood.seal.util.UpdateUtil
 
 private const val releaseURL = "https://github.com/RandyVae/Harbor/releases"
 private const val repoUrl = "https://github.com/RandyVae/Harbor"
-const val weblate = "https://hosted.weblate.org/engage/seal/"
 const val YtdlpRepository = "https://github.com/yt-dlp/yt-dlp"
 private const val TAG = "AboutPage"
 
@@ -134,17 +133,18 @@ fun AboutPage(
                     }
                 }
                 item {
+                    val canAutoUpdate =
+                        UpdateUtil.isReleaseChannelConfigured && !App.isFDroidBuild()
                     PreferenceSwitchWithDivider(
                         title = stringResource(R.string.auto_update),
                         description = stringResource(R.string.check_for_updates_desc),
                         icon =
                             if (isAutoUpdateEnabled) Icons.Outlined.Update
                             else Icons.Outlined.UpdateDisabled,
-                        isChecked = isAutoUpdateEnabled && UpdateUtil.isReleaseChannelConfigured,
-                        isSwitchEnabled =
-                            UpdateUtil.isReleaseChannelConfigured && !App.isFDroidBuild(),
+                        isChecked = isAutoUpdateEnabled && canAutoUpdate,
+                        isSwitchEnabled = canAutoUpdate,
                         onClick = {
-                            if (UpdateUtil.isReleaseChannelConfigured) onNavigateToUpdatePage()
+                            if (canAutoUpdate) onNavigateToUpdatePage()
                             else showUpdateUnavailableDialog = true
                         },
                         onChecked = {
