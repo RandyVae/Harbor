@@ -107,6 +107,20 @@ apksigner verify --print-certs Harbor-*-generic-arm64-v8a-release.apk
 | 需要登入且用戶有權瀏覽的頁面 | 可選 | 用戶可於 **設定 -> Cookies** 自行設定內置 WebView Cookie。 |
 | 無權限私密帖文、DRM 加密內容及多影片未索引帖文回退 | 不支援 | Harbor 不會繞過 DRM、付費牆或私密帳戶存取限制。 |
 
+## Harbor iOS 版（iOS 27 · 液態玻璃）
+
+Harbor 現已於 [`ios/`](ios/) 目錄提供原生 **Swift 6 / SwiftUI** iOS 及 iPadOS 軟件（`com.harbor.downloader`），採用 **Xcode 27.3** 與最新 **iOS 27.3 SDK** 建置。
+
+- **原生液態玻璃與動效**：採用 `.glassEffect(_:in:)`、`GlassEffectContainer`、`.glassEffectID` 形變膠囊、`.tabBarMinimizeBehavior(.onScrollDown)`、分離式 `Tab(role: .search)` 搜尋球、`.tabViewBottomAccessory`、縮放轉場（`.navigationTransition(.zoom)`）、`AVPlayer` 影片與音訊播放、動態 GIF 播放及懸浮液態玻璃控制欄。
+- **iPhone 與 iPad 雙端自適應**：透過 `.sidebarAdaptable` 於 iPhone 懸浮標籤欄與 iPadOS 27 懸浮膠囊／側邊欄之間流暢切換，媒體庫亦支援自適應多欄網格。
+- **裝置端媒體引擎與系統延伸功能**：`HarborCore` 內置公開 X 三源級聯解析（原圖 `name=orig`、1080p MP4 影片、循環動圖於裝置端轉碼為真 `.gif`）、HTTPS 直連／HTML5／HLS 解析、重複下載 ` (2)` 命名、可選遠端 Cobalt／`yt-dlp` JSON 伺服器接入，並提供 **Share Extension** 及 **App Intents**（Siri、捷徑與 Spotlight）。
+
+| 隊列（淺色） | 隊列（深色） | 媒體庫網格 | 加入下載彈層 | iPadOS 27 自適應 |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/ios/01-ios-queue-light.png" alt="Harbor iOS 27 淺色隊列" width="160" /> | <img src="docs/screenshots/ios/02-ios-queue-dark.png" alt="Harbor iOS 27 深色隊列" width="160" /> | <img src="docs/screenshots/ios/03-ios-library.png" alt="Harbor iOS 27 媒體庫網格" width="160" /> | <img src="docs/screenshots/ios/04-ios-add-sheet.png" alt="Harbor iOS 27 加入下載彈層" width="160" /> | <img src="docs/screenshots/ios/05-ipad-adaptive.png" alt="Harbor iPadOS 27 自適應介面" width="210" /> |
+
+建置、單元測試與模擬器驗證步驟請參閱[iOS 開發指南](docs/IOS_DEVELOPMENT.md)。
+
 ## 從原始碼建置
 
 系統需求：**JDK 21**、**Android SDK Platform 37.2** 及 **Build Tools 37.0.0**。

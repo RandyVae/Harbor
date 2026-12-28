@@ -10,6 +10,10 @@
 /.idea/deploymentTargetDropDown.xml
 /.idea/shelf
 .DS_Store
+ios/.build/
+ios/Harbor.xcodeproj/xcuserdata/
+ios/Harbor.xcodeproj/project.xcworkspace/xcuserdata/
+*.xcresult
 /build
 /captures
 .externalNativeBuild

@@ -13,7 +13,11 @@
   - Visual assets: `docs/assets/harbor-hero.png` (`1600x680`, `343 KB`), `docs/assets/harbor-icon.png`, and 6 Pixel 9 Pro Android 17.2 screenshots in `docs/screenshots/01..06-*.png`.
   - Community files: Harbor `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/*`, `.github/PULL_REQUEST_TEMPLATE.md`, and 3-locale `fastlane/metadata/android/`.
   - Repo metadata: 17 topics, bilingual description, GitHub Discussions enabled.
-- **Workstation hygiene**: 0 running emulators, 0 saved AVDs, 1 installed system image (`system-images;android-37.2;google_apis_playstore;arm64-v8a`), working tree clean on `main`.
+- **Workstation hygiene**: 0 running Android emulators, 0 booted iOS simulators (temporary `harbor_ipad_temp` deleted), 0 saved AVDs, 1 installed system image (`system-images;android-37.2;google_apis_playstore;arm64-v8a`), working tree clean on `main`.
+- **iOS 27 native client (NEW)**: Added under `ios/` (`Xcode 27.3`, `iOS 27.3 SDK`, `Swift 6.4.4`, `XcodeGen 2.46.0`), bundle ID `com.harbor.downloader`, version `2.1.3` (`21301`).
+  - Targets: `HarborCore`, `Harbor` (SwiftUI Liquid Glass + App Intents), `HarborShareExtension`, `HarborTests` (Swift Testing).
+  - Verified: `xcodebuild test` passed, `iphoneos27.3` Release build (`CODE_SIGNING_ALLOWED=NO`) passed, `iphonesimulator27.3` Release build passed, live X downloads verified with `ffprobe` on iPhone 18 Pro (`@pdxdylan · Gif.gif` 561 KB / 36 frames, `Starship...mp4` 5.6 MB / 1920×1080 + AAC, `ngl, I'm scared...jpg` 71 KB / 760×926), and adaptive layout verified on temporary iPad Pro 13-inch (M5) iOS 27.2.
+  - Guide & screenshots: `docs/IOS_DEVELOPMENT.md`, `docs/screenshots/ios/01..05-*.png`.
 - **In-flight work**: None.
 
 ## 2. Hot-Path File Map (Under `app/src/main/java/com/junkfood/seal/`)

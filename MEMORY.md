@@ -9,23 +9,23 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`main` @ `6f58c9fd`（2026-12-28），未提交 0 个文件
+- Git：`main` @ `79f765e1`（2026-12-28），未提交 19 个文件
 - 权威记忆文件：
-  - `.ai/HANDOFF.md` — 最新交接，最后更新 2026-12-28（今天）
+  - `.ai/HANDOFF.md` — 最新交接，最后更新 2026-12-29（今天）
   - `docs/HANDOVER.md` — 项目交接（docs），最后更新 2026-12-28（今天）
   - `AGENTS.md` — Agent 协作规则（自动读取），最后更新 2026-12-28（今天）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-28 23:34 by `sync.py`
+- 最后同步：2026-12-29 00:02 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
-- 当前目标：已完成 Harbor `v2.1.3`（ARM64 `versionCode = 201030402`，APK SHA-256 `bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`）、GitHub 旗舰主页全套改版（`main` @ `21748b12`）以及完整跨对话交接体系（`AGENTS.md` + `.ai/HANDOFF.md` + 更新后的 `docs/HANDOVER.md`）。
-- 当前阶段：全部文档、模板、交接中枢与线上 GitHub 门面已对齐，待提交并推送最终交接文档至 `harbor/main`。
+- 当前目标：Android 基线仍为 Harbor `v2.1.3`（未改动 `app/`、`buildSrc/`、`color/`）；现已新增原生 **Harbor for iOS（iOS 27.3 SDK · Swift 6.4.4 · Liquid Glass）**，位于 `ios/`，含 `HarborCore`、`Harbor`（iPhone + iPad 自适应）、`HarborShareExtension`、`AppIntents` 与 Swift Testing 单元测试。
+- 当前阶段：iOS 27 工程、三语本地化（`en` / `zh-Hans` / `zh-HK`）、三态 1024px 图标、单测、双端 Release 构建（`iphoneos27.3` + `iphonesimulator27.3`）以及串行 iPhone 18 Pro + 临时 iPad Pro 13-inch M5 Release 实测（含 3 项公开 X 真链解码校验）全部通过，待提交推送至 `harbor/main`。
 - 进行中：无。
-- 下一步：在实体机复核高刷帧率与 `gfxinfo` 尾延迟；后续发布 `v2.1.4+` 时在实体机验证应用内自升级全流程；跟进 Issues / Discussions 中的 ROM 兼容性反馈。
-- 阻塞与边界：无阻塞。本轮文档/主页/交接补齐未修改 `app/`、`color/`、`buildSrc/`，二进制发布包仍保持 `v2.1.3` 不变。
-- 最近一次更新：2026-12-28 by Antigravity (Gemini)。此工作区 `harbor` 为 RandyVae/Harbor，`origin` 为上游 Seal。
+- 下一步：可在实体 iPhone / iPad 上签发个人开发证书后复核真机 ProMotion 120Hz 液态玻璃动效、Share Extension 系统菜单与保存到相册权限流程；Android 端后续继续跟进实体机 `gfxinfo` 与 `v2.1.4+` 自升级。
+- 阻塞与边界：无阻塞。iOS 端在无 `yt-dlp` 二进制的沙盒下默认支持公开 X 三源解析（含端侧 MP4→GIF）、HTTPS 直链、HTML5/OpenGraph 与 HLS；复杂第三方站点可通过设置中的可选 HTTPS Cobalt/`yt-dlp` 远程服务器扩展。
+- 最近一次更新：2026-12-29 by Antigravity (Gemini)。此工作区 `harbor` 为 RandyVae/Harbor，`origin` 为上游 Seal。
 
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
@@ -35,6 +35,7 @@
 - 2026-12-26：错误页遗漏 X 媒体下载动作，X 元数据请求失败时执行异常导致闪退；增加动作到错误报告 URL 的回归测试，并通过模拟器验证 HTTP 403 展示为错误而非崩溃。
 - 2026-12-28：完成全面审计整改并发布 Harbor v2.1.0：移除硬编码上游 PAT 的赞助死代码与自动关闭 twitter/403 的 `Issue-Handler.yaml`；X 视频改走 `.harbor-x-staging/<uuid>` 暂存搬移以支持重复下载生成 `(2).mp4`；暂保留 MMKV 1.3.12 以维持 32-bit ABI 构建，16 KB 对齐列为后续决策项。
 - 2026-12-28：完成 GitHub 主页与社区门面重构：提供 `README.md`（英）、`README.zh-CN.md`（简中）、`README.zh-HK.md`（港繁）三语旗舰介绍，合成 `docs/assets/harbor-hero.png` 横幅与 6 张 Android 17.2 Pixel 9 Pro 优化截图；清理过时上游 `translations/README-*.md` 与 `fastlane/metadata/android/` 残留并更新为 Harbor 三语元数据；重写 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/*` 与 `PULL_REQUEST_TEMPLATE.md`；开启 GitHub Discussions 并配置 17 个检索 Topics。
+- 2026-12-29：新增原生 iOS 27 / iPadOS 27 客户端（`ios/`，XcodeGen 2.46.0 + Xcode 27.3 + iOS 27.3 SDK + Swift 6.4.4 严格并发），完全独立于 Android 源码，采用原生 Liquid Glass、`.sidebarAdaptable`、`.tabViewBottomAccessory`、`.navigationTransition(.zoom)`、Share Extension 与 App Intents。
 
 ## 坑与教训（症状 → 原因 → 做法；只追加）
 
@@ -58,6 +59,7 @@
 - 2026-12-28：首页 `ClipboardAutomationCard` 与筛选栏原为 `0px` 紧贴且筛选栏左右内缩至 `[67, 1213]`；新增 `DistributedSelectionGroupRow` 并在三处区间统一 `14.0dp`（`42px` @ 480dpi）垂直间距后，实测 `1.0×` 全部对齐 `[60, 1220]`（`20.0dp`）、`1.5×` 全部对齐 `[48, 1232]`（`16.0dp`）且 `Finished` 无截断换行。另实测真 `ROTATION_90`（`Compact ↔ Expanded`）仍会因 `NavigationDrawer` 分支切换清空 `InputUrlDialog` 未提交草稿链接，已记录为后续改进项。
 - 2026-12-28：Harbor `v2.1.2` 将 `NavigationDrawer` 合并为单一 `ModalNavigationDrawer` 树并把草稿链接/X 媒体类型托管至 `DownloadDialogViewModel`，在 Pixel 9 Pro Android 17.2 真 `ROTATION_90`（`2856×1280`）及切回竖屏均验证 URL 与 `Video` 选项 100% 保留；同时完成 MIME 分享/打开修复、M2 弹层迁移、下载历史 4 类筛选与排序修正、`ic_stat_harbor` 替换及 `0` Lint 错误 / `0` `VectorPath` 告警（72/72 单测通过）。
 - 2026-12-28：无需放弃 32-bit ABI 即可达成 16 KB 页对齐：`com.tencent:mmkv:1.3.17` 与 `io.github.junkfood02.youtubedl-android:0.18.1` 均保留 4 架构且全部 64 位 ELF `PT_LOAD` 对齐 `0x4000`；另 `containsAbiToken` 若将 `_` 作为边界会导致 `x86` 误匹配 `x86_64`，单测捕获后改为仅用 `[-.]` 边界。Harbor `v2.1.3` 单测 74/74 通过、Release Lint 四项目标告警全部归零、实测在线检查更新与 3 项 X 下载均正常。
+- 2026-12-29：iOS 27.3 SDK 与 Liquid Glass 实测踩坑：1) `AVAssetExportSession.progress`、`NSItemProvider.loadItem`、`UIPasteboard.detectPatterns` 在 iOS 27 标记弃用，需分别改用 `states(updateInterval:)`、`loadObject(ofClass:)` 与 `hasURLs`；2) `ToolbarSpacer` 是 `ToolbarContent` 而非 `View`，不能放进 `ToolbarItemGroup`；3) `AVURLAsset` 不识别 `.part` 暂存扩展名，需在调用 `GifTranscoder` 前重命名为 `.mp4`（修复后实测生成 561 KB / 36 帧 `600×342` 真 GIF）；4) 深色模式亮薄荷绿 `#4BD4A5` 按钮配纯白文字对比度不足，新增 `HarborTheme.onAccent` 切为深墨绿字 `#07241B`；5) `LazyVGrid` 内的 `LibraryThumbnailImage` 需用 `Color.clear.aspectRatio(4/3)` + `GeometryReader` 严格裁剪防止大图撑歪网格。
 
 ## 权威来源（细节以这些文件为准）
 

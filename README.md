@@ -105,6 +105,20 @@ Confirm the reported `SHA-256 digest` matches the RSA-4096 certificate fingerpri
 | Login-required pages you have access to | Optional | Configure your own WebView cookie profile in **Settings -> Cookies**. |
 | Private posts without access, DRM streams, ambiguous multi-video X fallback | Out of scope | Harbor does not bypass DRM, paywalls, or private account access controls. |
 
+## Harbor for iOS (iOS 27 · Liquid Glass)
+
+Harbor now ships a native **Swift 6 / SwiftUI** app under [`ios/`](ios/), built with **Xcode 27.3** and the **iOS 27.3 SDK** for iPhone and iPad (`com.harbor.downloader`).
+
+- **Native Liquid Glass & Motion**: Built with `.glassEffect(_:in:)`, `GlassEffectContainer`, morphing `.glassEffectID` capsules, `.tabBarMinimizeBehavior(.onScrollDown)`, detached `Tab(role: .search)` orb, `.tabViewBottomAccessory`, zoom navigation transitions (`.navigationTransition(.zoom)`), `AVPlayer` + animated GIF viewer, and floating Liquid Glass HUD controls.
+- **Adaptive iPhone & iPad Layout**: `.sidebarAdaptable` switches smoothly from the floating iPhone tab bar to an iPadOS 27 capsule/sidebar shell with an adaptive multi-column Library grid.
+- **On-Device Media Engine & Extensions**: `HarborCore` provides the 3-source public X cascade (`name=orig` photos, 1080p MP4 videos, and on-device MP4→GIF transcoding), direct HTTPS/HTML5/HLS extraction, collision-safe ` (2)` naming, optional remote Cobalt/`yt-dlp` JSON bridge, a SwiftUI **Share Extension**, and **App Intents** for Siri, Shortcuts, and Spotlight.
+
+| Queue (Light) | Queue (Dark) | Library Grid | Add Sheet | iPadOS 27 Adaptive |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/ios/01-ios-queue-light.png" alt="Harbor iOS 27 Queue light mode" width="160" /> | <img src="docs/screenshots/ios/02-ios-queue-dark.png" alt="Harbor iOS 27 Queue dark mode" width="160" /> | <img src="docs/screenshots/ios/03-ios-library.png" alt="Harbor iOS 27 Library grid" width="160" /> | <img src="docs/screenshots/ios/04-ios-add-sheet.png" alt="Harbor iOS 27 Add Download sheet" width="160" /> | <img src="docs/screenshots/ios/05-ipad-adaptive.png" alt="Harbor iPadOS 27 adaptive layout" width="210" /> |
+
+See the [iOS Development Guide](docs/IOS_DEVELOPMENT.md) for XcodeGen setup, Swift Testing unit tests, and Release build commands.
+
 ## Build from Source
 
 Requirements: **JDK 21**, **Android SDK Platform 37.2**, and **Build Tools 37.0.0**.

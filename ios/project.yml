@@ -1,0 +1,183 @@
+name: Harbor
+options:
+  bundleIdPrefix: com.harbor.downloader
+  deploymentTarget:
+    iOS: "27.0"
+  xcodeVersion: "27.3"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SDKROOT: iphoneos
+    IPHONEOS_DEPLOYMENT_TARGET: "27.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MARKETING_VERSION: "2.1.3"
+    CURRENT_PROJECT_VERSION: "21301"
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    DEVELOPMENT_ASSET_PATHS: ""
+    STRING_CATALOG_GENERATE_SYMBOLS: YES
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: YES
+    DEAD_CODE_STRIPPING: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Harbor
+    CLANG_ENABLE_MODULES: YES
+  configs:
+    Debug:
+      SWIFT_OPTIMIZATION_LEVEL: -Onone
+      SWIFT_ACTIVE_COMPILATION_CONDITIONS: DEBUG
+    Release:
+      SWIFT_OPTIMIZATION_LEVEL: -O
+      SWIFT_COMPILATION_MODE: wholemodule
+      ENABLE_NS_ASSERTIONS: NO
+
+targets:
+  HarborCore:
+    type: framework
+    platform: iOS
+    sources:
+      - path: HarborCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.harbor.downloader.core
+        PRODUCT_NAME: HarborCore
+        GENERATE_INFOPLIST_FILE: YES
+        DEFINES_MODULE: YES
+        INSTALL_PATH: "@rpath"
+        SKIP_INSTALL: YES
+        DYLIB_COMPATIBILITY_VERSION: "1"
+        DYLIB_CURRENT_VERSION: "1"
+    dependencies:
+      - sdk: AVFoundation.framework
+      - sdk: CoreGraphics.framework
+      - sdk: ImageIO.framework
+      - sdk: Photos.framework
+      - sdk: UniformTypeIdentifiers.framework
+      - sdk: Network.framework
+
+  Harbor:
+    type: application
+    platform: iOS
+    sources:
+      - path: Harbor
+        excludes:
+          - "**/*.md"
+    info:
+      path: Harbor/Info.plist
+      properties:
+        CFBundleDisplayName: Harbor
+        CFBundleName: Harbor
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations:
+          - en
+          - zh-Hans
+          - zh-HK
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSPhotoLibraryAddUsageDescription: Harbor saves downloaded videos, photos, and animated GIFs to your Photos library when you choose Save to Photos or enable auto-save.
+        CFBundleURLTypes:
+          - CFBundleURLName: com.harbor.downloader.deeplink
+            CFBundleURLSchemes:
+              - harbor
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.harbor.downloader
+        PRODUCT_NAME: Harbor
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION: YES
+    dependencies:
+      - target: HarborCore
+      - target: HarborShareExtension
+        embed: true
+      - sdk: AppIntents.framework
+      - sdk: AVKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: Photos.framework
+      - sdk: ImageIO.framework
+      - sdk: UniformTypeIdentifiers.framework
+      - sdk: UserNotifications.framework
+
+  HarborShareExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: HarborShareExtension
+    info:
+      path: HarborShareExtension/Info.plist
+      properties:
+        CFBundleDisplayName: Harbor
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.share-services
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"
+          NSExtensionAttributes:
+            NSExtensionActivationRule:
+              NSExtensionActivationSupportsWebURLWithMaxCount: 1
+              NSExtensionActivationSupportsText: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.harbor.downloader.share
+        PRODUCT_NAME: HarborShareExtension
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+    dependencies:
+      - target: HarborCore
+
+  HarborTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: HarborTests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.harbor.downloader.tests
+        PRODUCT_NAME: HarborTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Harbor.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Harbor"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+    dependencies:
+      - target: Harbor
+      - target: HarborCore
+
+schemes:
+  Harbor:
+    build:
+      targets:
+        Harbor: all
+        HarborCore: all
+        HarborShareExtension: all
+        HarborTests:
+          - test
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - HarborTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
