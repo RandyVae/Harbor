@@ -71,7 +71,10 @@ object DownloadUtil {
         const val PATH = "path"
     }
 
-    private val jsonFormat = Json { ignoreUnknownKeys = true }
+    internal val jsonFormat = Json {
+        ignoreUnknownKeys = true
+        coerceInputValues = true
+    }
 
     private const val TAG = "DownloadUtil"
 
@@ -84,6 +87,8 @@ object DownloadUtil {
     private const val X_VIDEO_FORMAT_SELECTOR = "bv*+ba/b"
 
     private const val X_VIDEO_FILENAME_MAX_LENGTH = 120
+
+    private const val BILIBILI_HTTP_CHUNK_SIZE = "10M"
 
     // Leave byte room for the status ID, separate audio, fragment and .part suffixes.
     private const val X_BASENAME = "%(title).96B"
@@ -115,8 +120,9 @@ object DownloadUtil {
         downloadPreferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<YoutubeDLInfo> =
         YoutubeDL.runCatching {
+            val normalizedUrl = normalizeBilibiliUrl(playlistURL)
             ToastUtil.makeToastSuspend(context.getString(R.string.fetching_playlist_info))
-            val request = YoutubeDLRequest(playlistURL)
+            val request = YoutubeDLRequest(normalizedUrl)
             with(request) {
                 //            addOption("--compat-options", "no-youtube-unavailable-videos")
                 addOption("--flat-playlist")
@@ -143,7 +149,7 @@ object DownloadUtil {
                     }
                 }
             }
-            execute(request, playlistURL).out.run {
+            execute(request, normalizedUrl).out.run {
                 val playlistInfo = jsonFormat.decodeFromString<PlaylistResult>(this)
                 if (playlistInfo.type != "playlist") {
                     jsonFormat.decodeFromString<VideoInfo>(this)
@@ -170,9 +176,13 @@ object DownloadUtil {
         preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<VideoInfo> {
         with(preferences) {
+            val normalizedUrl = normalizeBilibiliUrl(url)
             val request =
-                YoutubeDLRequest(url).apply {
-                    addOption("-o", if (XMediaResolver.isXStatusUrl(url)) X_BASENAME else BASENAME)
+                YoutubeDLRequest(normalizedUrl).apply {
+                    addOption(
+                        "-o",
+                        if (XMediaResolver.isXStatusUrl(normalizedUrl)) X_BASENAME else BASENAME,
+                    )
                     if (restrictFilenames) {
                         addOption("--restrict-filenames")
                     }
@@ -203,9 +213,9 @@ object DownloadUtil {
                         addOption("--dump-json")
                     } else {
                         addOption("--dump-single-json")
+                        addOption("--no-playlist")
                     }
                     addOption("-R", "1")
-                    addOption("--no-playlist")
                     addOption("--no-warnings")
                     addOption("--socket-timeout", "5")
                 }
@@ -532,6 +542,21 @@ object DownloadUtil {
     internal fun xVideoConcurrentFragments(isXStatusUrl: Boolean, configuredFragments: Int): Int =
         if (isXStatusUrl) 1 else configuredFragments
 
+    internal fun isBilibiliRequest(
+        url: String,
+        extractorKey: String? = null,
+        webpageUrl: String? = null,
+    ): Boolean =
+        isBilibiliUrl(url) ||
+            webpageUrl?.let(::isBilibiliUrl) == true ||
+            extractorKey?.startsWith("bili", ignoreCase = true) == true
+
+    internal fun bilibiliHttpChunkSize(isBilibiliRequest: Boolean): String? =
+        if (isBilibiliRequest) BILIBILI_HTTP_CHUNK_SIZE else null
+
+    internal fun shouldUseAria2c(aria2cEnabled: Boolean, isBilibiliRequest: Boolean): Boolean =
+        aria2cEnabled && !isBilibiliRequest
+
     @CheckResult
     private fun DownloadPreferences.toAudioFormatSorter(): String =
         this.run {
@@ -718,14 +743,22 @@ object DownloadUtil {
 
         with(downloadPreferences) {
             val url =
-                playlistUrl.ifEmpty {
-                    videoInfo.originalUrl
-                        ?: videoInfo.webpageUrl
-                        ?: return Result.failure(
-                            Throwable(context.getString(R.string.fetch_info_error_msg))
-                        )
-                }
+                normalizeBilibiliUrl(
+                    playlistUrl.ifEmpty {
+                        videoInfo.originalUrl
+                            ?: videoInfo.webpageUrl
+                            ?: return Result.failure(
+                                Throwable(context.getString(R.string.fetch_info_error_msg))
+                            )
+                    }
+                )
             val isXStatusUrl = XMediaResolver.isXStatusUrl(url)
+            val isBilibili =
+                isBilibiliRequest(
+                    url = url,
+                    extractorKey = videoInfo.extractorKey,
+                    webpageUrl = videoInfo.webpageUrl,
+                )
             val captureXOutput = isXStatusUrl && !sdcard && !splitByChapter && videoClips.isEmpty()
             val request = YoutubeDLRequest(url)
             val pathBuilder = StringBuilder()
@@ -791,7 +824,11 @@ object DownloadUtil {
                                 addOption("--trim-filenames", filenameLimit)
                             }
 
-                            if (aria2c) {
+                            bilibiliHttpChunkSize(isBilibili)?.let { chunkSize ->
+                                addOption("--http-chunk-size", chunkSize)
+                            }
+
+                            if (shouldUseAria2c(aria2cEnabled = aria2c, isBilibiliRequest = isBilibili)) {
                                 enableAria2c()
                             } else if (concurrentFragments > 1) {
                                 addOption(

@@ -1,13 +1,13 @@
 # Harbor 项目交接记录
 
-**更新日期：2026-12-28。** 当前代码基线与正式发布包均为 **Harbor v2.1.3**，仓库 GitHub 门面（中英繁三语 README、品牌横幅、截图画廊、社区模板、Topics 与 Discussions）已全部上线。新会话开工请依次阅读 [MEMORY.md](../MEMORY.md)、[.ai/HANDOFF.md](../.ai/HANDOFF.md)、本文档及[开发指南](DEVELOPMENT.md)。
+**更新日期：2026-12-28。** 当前代码基线与正式发布包均为 **Harbor v2.1.4**，仓库 GitHub 门面（中英繁三语 README、品牌横幅、截图画廊、社区模板、Topics 与 Discussions）已全部上线。新会话开工请依次阅读 [MEMORY.md](../MEMORY.md)、[.ai/HANDOFF.md](../.ai/HANDOFF.md)、本文档及[开发指南](DEVELOPMENT.md)。
 
-## 当前可复核的发布基线（v2.1.3）
+## 当前可复核的发布基线（v2.1.4）
 
 - **仓库与远程**：[RandyVae/Harbor](https://github.com/RandyVae/Harbor)（本机远程名 `harbor`）；`origin` 指向只读上游 Seal，严禁向 `origin` 推送。
-- **发布版本**：[Harbor v2.1.3 Release](https://github.com/RandyVae/Harbor/releases/tag/v2.1.3)（标签 `v2.1.3` @ `a4991441`，合入提交 `b39a06ec`）。纯文档与 GitHub 主页改版提交于 `main` @ `21748b12` 之后，未修改 `app/`、`color/`、`buildSrc/`。
-- **正式安装包**：`Harbor-2.1.3-generic-arm64-v8a-release.apk` · 约 `61 MB` · 包名 `com.harbor.downloader` · `versionCode = 201030402`。
-- **APK SHA-256**：`bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`。
+- **发布版本**：[Harbor v2.1.4 Release](https://github.com/RandyVae/Harbor/releases/tag/v2.1.4)。
+- **正式安装包**：`Harbor-2.1.4-generic-arm64-v8a-release.apk` · 约 `61 MB` · 包名 `com.harbor.downloader` · `versionCode = 201040402`。
+- **APK SHA-256**：`f251bbc61e272d5bc60116be42b54932005dd99028d49ae29af1be74a59a37de`。
 - **RSA-4096 签名证书 SHA-256**：`03aae55426d72096cd51e6814a5febda1b264d294bbe927e652c67b9b82be6b8`。所有后续正式发布必须沿用本机忽略配置 `keystore.properties` 中的原密钥，确保用户可覆盖升级。
 
 ## 历史 v2.0.5 待查问题（均已闭环）
@@ -26,21 +26,27 @@
 | `v2.1.2` | 统一 `NavigationDrawer` 树并将草稿链接/X 选项托管至 `DownloadDialogViewModel`，真 `ROTATION_90` 验证不丢状态；修复 `ACTION_SEND`/`ACTION_VIEW` MIME 映射；迁移 M2 弹层至 M3 `SealModalBottomSheet`；修复下载历史排序与 4 类筛选（`Audio / Video / Images / GIF`）；替换 `ic_stat_harbor` 单色通知图标并修复 `clearTempFiles` 误删缓存。 |
 | `v2.1.3` | 升级 `mmkv 1.3.17` 与 `youtubedl-android 0.18.1`（含 `libqjs.so`），保留全部 4 架构并实现 7/7 ARM64 `.so` `16 KB`（`0x4000`）页对齐；打通 `RandyVae/Harbor` 应用内自动更新（含 `.part` 原子下载、APK 文件头校验与精确 `[-.]` ABI 匹配）；清零 3 个无用图标与 68 个无用字符串键。 |
 | GitHub 门面改版（`21748b12`） | 新增 `README.md` / `README.zh-CN.md` / `README.zh-HK.md`、`docs/assets/harbor-hero.png` 横幅与 6 张优化实测截图；清理旧 `translations/README-*.md` 与旧 Seal `fastlane` 元数据；重写 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/*` 与 `PULL_REQUEST_TEMPLATE.md`；开启 GitHub Discussions 并配置 17 个 Topics。 |
+| `v2.1.4` | 彻底修复 B 站视频下载：针对腾讯 EdgeOne（无 `Range` 返回 `HTTP 567`）与 Akamai（无/开放式/超大 `Range` 返回 `HTTP 403`）强制 `--http-chunk-size 10M` 并绕过 `aria2c`；裸域名 `bilibili.com` / `bilibili.tv` 规范化补齐 `www.` 并升级 `https://`；修复 B 站带文案 `b23.tv` 分享输入提取与剪贴板识别（不覆写剪贴板）；修复多 P 合集 `--playlist-items` 被 `--no-playlist` 覆盖永远只下 `p01`；放宽 `SubtitleFormat` / `Thumbnail` 默认值并启用 `coerceInputValues = true` 兼容内联 CC 字幕与显式 `null`；跳过 B 站页面 `AutoMediaProbe` `HEAD` 探测避免触发 `HTTP 412`。 |
 
-## 最新验收证据（v2.1.3 Release R8）
+## 最新验收证据（v2.1.4 Release R8）
 
 | 验证项 | 结果 |
 | --- | --- |
-| JVM 单元测试 | `74/74` 通过（含 `UpdateUtilTest`、`FileUtilMimeTest`、`XMediaResolverTest`、`XVideoFallbackTest`、`AutoClipboardLinkTest`、`XMediaOutputFileTest` 等） |
+| JVM 单元测试 | `81/81` 通过（新增 `BilibiliDownloadOptionsTest` 7 项测试，0 失败 / 0 错误 / 0 跳过） |
 | Release Lint | `Errors/Fatals: 0`、`Aligned16KB: 0`、`UnusedResources: 0`、`StringFormatCount: 0`、`VectorPath: 0` |
 | 原生库 16 KB 对齐 | 全部 `7/7` ARM64 ELF64 `.so` `PT_LOAD` 对齐 `0x4000`，保留 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` |
-| Android 17.2 Pixel 9 Pro（硬件 GPU） | 冷启动 3 次 `490 / 198 / 214 ms`（均值 `300 ms`）；X 图片、GIF、视频及重复视频 `(2).mp4` 均正常落盘；真 `ROTATION_90` 保留草稿；在线检查 GitHub Release 更新正常 |
+| Android 17.2 Pixel 9 Pro（B 站端到端） | `www` + `FormatPage`（`BV1Fs2WzTEqC`，`9,956,172 B`，`hevc 1080×1920` + `aac`）、`b23.tv` 带文案 + `Preset`（`BV1VB2WztE1U`，`23,881,190 B`，`hevc 1920×1080` + `aac`）、裸 `bilibili.com` 多分块（`BV1qo2LzGE4X`，`37,424,597 B`，`hevc 1920×838` + `aac`）、多 P 合集选 P2（`BV15gSjz5Eh5_p2`，`12,356,829 B`，`hevc 1920×810` + `aac`）全部 `ffmpeg -xerror` 解码 `0` 错误 |
+| Android 17.2 Pixel 9 Pro（X 回归 & UI） | X 图片（`72,274 B`）与 X 视频（`5,906,625 B`，`h264 1920×1080` + `aac`，`ffmpeg -xerror` 解码 `0` 错误）均正常；首页显示 `5 videos, 1 image`，筛选栏与卡片零截断重叠 |
 
-实测公开 X 回归样本与 FFmpeg 解码校验命令（帖子可能随时间变动，复测请记录日期）：
+实测公开回归样本与 FFmpeg 解码校验命令（帖子可能随时间变动，复测请记录日期）：
 
-- 图片：`https://x.com/kuyacoy/status/1581185279376838657`
-- 动图：`https://x.com/pdxdylan/status/2017012886430769609`
-- 视频：`https://x.com/SpaceX/status/2080826996490199070`
+- B 站标准：`https://www.bilibili.com/video/BV1Fs2WzTEqC/`
+- B 站短链带文案：`[Bili] https://b23.tv/BV1VB2WztE1U`
+- B 站裸域名多分块：`https://bilibili.com/video/BV1qo2LzGE4X`
+- B 站多 P 合集（选 P2）：`https://www.bilibili.com/video/BV15gSjz5Eh5/`
+- X 图片：`https://x.com/kuyacoy/status/1581185279376838657`
+- X 动图：`https://x.com/pdxdylan/status/2017012886430769609`
+- X 视频：`https://x.com/SpaceX/status/2080826996490199070`
 
 ```sh
 ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames "$FILE"

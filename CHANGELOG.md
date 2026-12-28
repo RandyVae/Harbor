@@ -5,6 +5,17 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.1.4] - 2026-12-28
+
+### Fixed
+
+- **Bilibili CDN bounded chunk downloads (`HTTP 567` / `HTTP 403`)**: Force `--http-chunk-size 10M` and bypass `aria2c` for Bilibili page and CDN requests (`bilibili.com`, `b23.tv`, `bili2233.cn`, `bilibili.tv`, `bilivideo.com`, `bilivideo.cn`, and `Bili*` extractor fallbacks) so yt-dlp's native `HttpFD` sends bounded `Range` headers accepted by both Tencent EdgeOne (`HTTP 567` without `Range`) and Akamai (`HTTP 403` without `Range`, with open-ended `Range: bytes=0-`, or with oversized `100M` ranges).
+- **Bare Bilibili host & HTTP normalization**: Canonicalize `bilibili.com` → `www.bilibili.com`, `bilibili.tv` → `www.bilibili.tv`, and upgrade `http://` (port 80) to `https://` for Bilibili page hosts to eliminate `HTTP 403` metadata failures on bundled `yt-dlp 2025.11.12`.
+- **Bilibili share captions & clipboard extraction**: Add bare Bilibili link matching (`b23.tv`, `bilibili.com`, `bili2233.cn`) and trailing Chinese punctuation trimming in `findURLsFromString`; extract clean URLs in `InputUrlDialog` via `submitInputUrlAction` instead of passing captions verbatim to `yt-dlp`; allow Bilibili share captions in `AutoClipboard` without overwriting the user's clipboard (`writeBack = false`).
+- **Multi-part Bilibili playlist selection**: Move `--no-playlist` into the `else` branch of `DownloadUtil.fetchVideoInfoFromUrl` so `--playlist-items <index>` is no longer overridden (fixing multi-part downloads that previously always fetched `p01`).
+- **Inline subtitle & explicit-null JSON parsing**: Default `SubtitleFormat.ext` / `url` and `Thumbnail.url` to `""` and enable `coerceInputValues = true` on `DownloadUtil.jsonFormat` so Bilibili inline CC subtitles (missing `url`) and explicit `null` maps do not throw `SerializationException`.
+- **Skip redundant WAF probes on Bilibili**: Bypass `AutoMediaProbe` `HEAD` / ranged `GET` calls for Bilibili page hosts to avoid triggering WAF `HTTP 412` before opening the download sheet.
+
 ## [Harbor 2.1.3] - 2026-12-28
 
 ### Changed

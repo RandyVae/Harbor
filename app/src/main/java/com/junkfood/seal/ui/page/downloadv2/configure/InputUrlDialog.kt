@@ -191,14 +191,7 @@ private fun InputUrlPageImpl(
     }
     val isXStatus = xPostUrl != null
     val submit: () -> Unit = {
-        if (url.isNotBlank()) {
-            val normalizedUrl = xPostUrl ?: url.trim()
-            if (isXStatus) {
-                onActionPost(mediaInputAction(normalizedUrl, activeXMediaKind))
-            } else {
-                onActionPost(mediaInputAction(normalizedUrl, null))
-            }
-        }
+        submitInputUrlAction(url, activeXMediaKind)?.let(onActionPost)
     }
 
     Column(modifier = modifier.verticalScroll(rememberScrollState())) {

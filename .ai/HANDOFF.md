@@ -5,9 +5,10 @@
 
 ## 1. Current Snapshot
 
-- **Active release binary**: `Harbor v2.1.3` (`com.harbor.downloader`, ARM64 `versionCode = 201030402`, tag `v2.1.3` @ `a4991441`, merged `b39a06ec`, ~61 MB).
-  - APK SHA-256: `bd1bcbd8163bf1bb0e98ada2f9e7b0b0985e66deeefd0942ed09d7414896d12c`
+- **Active release binary**: `Harbor v2.1.4` (`com.harbor.downloader`, ARM64 `versionCode = 201040402`, ~61 MB).
+  - APK SHA-256: `f251bbc61e272d5bc60116be42b54932005dd99028d49ae29af1be74a59a37de`
   - Cert SHA-256 (RSA-4096): `03aae55426d72096cd51e6814a5febda1b264d294bbe927e652c67b9b82be6b8`
+  - Verified on Pixel 9 Pro Android 17.2 (`-gpu host -no-snapshot`): 81/81 unit tests, 0 Lint errors/target warnings, 7/7 ARM64 `.so` `0x4000`, 4 Bilibili E2E cases (`www`+`FormatPage`, `b23.tv` caption+`Preset`, bare `bilibili.com` multi-chunk, multi-part P2) + X image/video all decode-verified with `ffmpeg -xerror`.
 - **GitHub landing page**: Live on `RandyVae/Harbor` (`main` @ `21748b12`+):
   - Multilingual READMEs: `README.md` (EN), `README.zh-CN.md` (Simplified Chinese), `README.zh-HK.md` (Hong Kong Traditional Chinese).
   - Visual assets: `docs/assets/harbor-hero.png` (`1600x680`, `343 KB`), `docs/assets/harbor-icon.png`, and 6 Pixel 9 Pro Android 17.2 screenshots in `docs/screenshots/01..06-*.png`.
@@ -27,7 +28,7 @@
 | Navigation & Drawer | `ui/page/AppEntry.kt`, `ui/page/NavigationDrawer.kt` | Single unified `ModalNavigationDrawer` tree keeps `InputUrlDialog` draft URL & X media type intact across `Compact <-> Expanded` rotation; outer `BackHandler` ensures 5/5 drawer dismissal. |
 | Download Queue & Home Spacing | `ui/page/downloadv2/DownloadPageV2.kt`, `ui/component/SelectionGroupRow.kt` | `DistributedSelectionGroupRow` aligns filter bar width exactly with `ClipboardAutomationCard` (`20.0dp` @ `1.0x`, `16.0dp` @ `1.5x`) and enforces `14.0dp` vertical rhythm. |
 | X Media Sheet & Draft State | `ui/page/downloadv2/configure/DownloadDialogV2.kt`, `DownloadDialogViewModel.kt`, `InputUrlDialog.kt` | Draft URL and selected `XMediaChoice` hoisted to ViewModel; `statusBar + 88dp` top clearance, `78%` max height ratio, `FlowRow` chips at `fontScale >= 1.3`. |
-| X Parsing, Fallback & Staging | `util/XMediaResolver.kt`, `download/XVideoFallback.kt`, `util/DownloadUtil.kt` | 60s LRU cache; `animatedGif.poster` extraction; `.harbor-x-staging/<uuid>` + `resolveUniqueXMediaTarget` for duplicate ` (2).mp4`; `bv*+ba/b` MP4 muxing with `--trim-filenames 120` for X videos. |
+| X & Bilibili Parsing, Fallback & Staging | `util/XMediaResolver.kt`, `download/XVideoFallback.kt`, `util/DownloadUtil.kt`, `util/TextUtil.kt`, `util/VideoInfo.kt` | Bilibili forces `--http-chunk-size 10M` and bypasses `aria2c`, normalizes bare `bilibili.com`/`bilibili.tv` → `www.` + `https://`, extracts `b23.tv`/Bilibili share captions, preserves `--playlist-items` (no `--no-playlist`), defaults `SubtitleFormat`/`Thumbnail` fields with `coerceInputValues = true`; X uses 60s LRU cache, `animatedGif.poster`, `.harbor-x-staging/<uuid>`, `bv*+ba/b` MP4 muxing with `--trim-filenames 120`. |
 | Auto-Clipboard & Share Overlay | `util/AutoClipboard.kt`, `QuickDownloadActivity.kt` | Foreground + focused queue only; skips plain text, `EXTRA_IS_SENSITIVE`, multi-link blobs, and consecutive duplicates; `onNewIntent` cancels stale resolution. |
 | File MIME & History | `util/FileUtil.kt`, `ui/page/videolist/VideoListPage.kt`, `ui/page/downloadv2/ActionSheet.kt` | Case-insensitive MIME resolution (`ACTION_SEND` uses `data=null` + `ClipData`; `ACTION_VIEW` uses `setDataAndType`); 4-category history (`Audio`, `Video`, `Images`, `GIF`) with offline thumbnails; hides `00:00` on images/GIFs. |
 | In-App Auto-Update | `util/UpdateUtil.kt`, `ui/page/settings/about/UpdatePage.kt` | Checks `RandyVae/Harbor` Releases, filters draft/preRelease/assetless, exact `[-.]` ABI token matching (prevents `x86` matching `x86_64`), `.part` atomic download + APK header verification. |
@@ -54,5 +55,5 @@ git remote -v
 ## 5. Open Backlog
 
 1. Verify 120 Hz real-device frame pacing (`gfxinfo` tail latency) on a physical Android phone.
-2. When releasing `v2.1.4+`, test the full end-to-end in-app self-update download -> signature check -> install flow on a physical device upgrading from `v2.1.3`.
+2. When releasing `v2.1.5+`, test the full end-to-end in-app self-update download -> signature check -> install flow on a physical device upgrading from `v2.1.4`.
 3. Triage community feedback from `RandyVae/Harbor` Issues & Discussions (OEM ROM skins: HyperOS, ColorOS, OriginOS, One UI; upstream `yt-dlp` site breakages).

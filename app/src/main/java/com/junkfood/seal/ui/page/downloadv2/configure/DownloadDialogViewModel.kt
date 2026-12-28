@@ -10,6 +10,7 @@ import com.junkfood.seal.util.DownloadUtil
 import com.junkfood.seal.util.PlaylistResult
 import com.junkfood.seal.util.VideoInfo
 import com.junkfood.seal.util.XMediaResolver
+import com.junkfood.seal.util.findURLsFromString
 import com.junkfood.seal.util.xPostUrlFromText
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CancellationException
@@ -57,6 +58,24 @@ internal fun mediaInputAction(url: String, choice: XMediaKind?): DownloadDialogV
     if (choice != null && XMediaResolver.isXStatusUrl(url))
         DownloadDialogViewModel.Action.DownloadXMedia(url, choice)
     else DownloadDialogViewModel.Action.DetectMedia(url)
+
+internal fun submitInputUrlAction(
+    rawInput: String,
+    selectedXMediaKind: XMediaKind?,
+): DownloadDialogViewModel.Action? {
+    val trimmed = rawInput.trim()
+    if (trimmed.isEmpty()) return null
+    val xPostUrl = xPostUrlFromText(trimmed)
+    if (xPostUrl != null) {
+        return mediaInputAction(xPostUrl, selectedXMediaKind)
+    }
+    val extracted = findURLsFromString(trimmed)
+    return when {
+        extracted.size == 1 -> mediaInputAction(extracted.single(), null)
+        extracted.size > 1 -> DownloadDialogViewModel.Action.ProceedWithURLs(extracted)
+        else -> mediaInputAction(trimmed, null)
+    }
+}
 
 internal fun xMediaDownloadRoute(action: DownloadDialogViewModel.Action.DownloadXMedia) =
     if (action.mediaKind == XMediaKind.VIDEO) {

@@ -83,6 +83,66 @@ private val BARE_X_URL_PATTERN =
         RegexOption.IGNORE_CASE,
     )
 
+private val BARE_BILIBILI_URL_PATTERN =
+    Regex(
+        "(?<![\\w@./:=?&])(?:(?:www|m)\\.)?(?:bilibili\\.com|b23\\.tv|bili2233\\.cn)/[^\\s<>\\\"']+",
+        RegexOption.IGNORE_CASE,
+    )
+
+private fun String.matchesDomain(domain: String): Boolean {
+    val normalized = lowercase().trimEnd('.')
+    return normalized == domain || normalized.endsWith(".$domain")
+}
+
+internal fun isBilibiliPageHost(host: String): Boolean =
+    host.matchesDomain("bilibili.com") ||
+        host.matchesDomain("b23.tv") ||
+        host.matchesDomain("bili2233.cn") ||
+        host.matchesDomain("bilibili.tv")
+
+internal fun isBilibiliMediaHost(host: String): Boolean =
+    isBilibiliPageHost(host) ||
+        host.matchesDomain("bilivideo.com") ||
+        host.matchesDomain("bilivideo.cn")
+
+internal fun isBilibiliUrl(candidate: String): Boolean {
+    val url = candidate.toHttpUrlOrNull() ?: return false
+    return url.scheme in setOf("http", "https") && isBilibiliMediaHost(url.host)
+}
+
+internal fun isBilibiliShareUrl(candidate: String): Boolean {
+    val url = candidate.toHttpUrlOrNull() ?: return false
+    return url.isHttps &&
+        url.port == 443 &&
+        isBilibiliPageHost(url.host) &&
+        url.encodedPath.length > 1
+}
+
+internal fun normalizeBilibiliUrl(candidate: String): String {
+    val url = candidate.toHttpUrlOrNull() ?: return candidate
+    val host = url.host.lowercase().trimEnd('.')
+    if (!isBilibiliPageHost(host)) return candidate
+    val targetHost =
+        when (host) {
+            "bilibili.com" -> "www.bilibili.com"
+            "bilibili.tv" -> "www.bilibili.tv"
+            else -> host
+        }
+    val upgradeToHttps = url.scheme == "http" && url.port == 80
+    val targetScheme = if (upgradeToHttps) "https" else url.scheme
+    val targetPort = if (upgradeToHttps) 443 else url.port
+    if (targetScheme == url.scheme && targetHost == url.host && targetPort == url.port) {
+        return candidate
+    }
+    return url
+        .newBuilder()
+        .scheme(targetScheme)
+        .host(targetHost)
+        .port(targetPort)
+        .build()
+        .toString()
+}
+
 fun String.isNumberInRange(range: IntRange): Boolean = this.isNumberInRange(range.first, range.last)
 
 fun ClosedFloatingPointRange<Float>.toIntRange() =
@@ -149,7 +209,32 @@ fun findURLsFromString(input: String, firstMatchOnly: Boolean = false): List<Str
         val bareUrl = match.value.trimEnd('.', ',', '!', '?', ')', ']', '}', '，', '。', '！', '？', '）')
         result += match.range.first to "https://$bareUrl"
     }
-    val normalized = result.sortedBy { it.first }.map { normalizeXStatusUrl(it.second) }.distinct()
+    BARE_BILIBILI_URL_PATTERN.findAll(input).forEach { match ->
+        val bareUrl =
+            match.value.trimEnd(
+                '.',
+                ',',
+                '!',
+                '?',
+                ')',
+                ']',
+                '}',
+                '，',
+                '。',
+                '！',
+                '？',
+                '）',
+                '】',
+                '」',
+                '》',
+            )
+        result += match.range.first to "https://$bareUrl"
+    }
+    val normalized =
+        result
+            .sortedBy { it.first }
+            .map { normalizeBilibiliUrl(normalizeXStatusUrl(it.second)) }
+            .distinct()
     return if (firstMatchOnly) normalized.take(1) else normalized
 }
 

@@ -2,6 +2,7 @@ package com.junkfood.seal.ui.page.downloadv2.configure
 
 import com.junkfood.seal.download.XMediaKind
 import com.junkfood.seal.util.NetworkUtil
+import com.junkfood.seal.util.isBilibiliPageHost
 import com.junkfood.seal.util.isPublicMediaHost
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
@@ -29,6 +30,7 @@ internal suspend fun detectAutoMedia(url: String): AutoMediaDetection? =
             return@withContext null
         }
         if (!isPublicMediaHost(parsed.host)) return@withContext null
+        if (isBilibiliPageHost(parsed.host)) return@withContext null
 
         val contentType = responseContentType(url)
         autoMediaDetection(url, contentType)

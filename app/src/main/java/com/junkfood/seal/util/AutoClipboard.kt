@@ -36,8 +36,9 @@ internal fun clipboardLink(text: String): ClipboardLink? {
     val parsed = url.toHttpUrlOrNull() ?: return null
     if (parsed.username.isNotEmpty() || parsed.password.isNotEmpty()) return null
     val isPost = XMediaResolver.isXStatusUrl(url)
+    val isBilibiliShare = isBilibiliShareUrl(url)
     // Never submit a partial match (e.g. a URL cut off at a delimiter) to a downloader.
-    if (!isPost && input != url) return null
+    if (!isPost && !isBilibiliShare && input != url) return null
     if (!parsed.isHttps || parsed.port != 443) return null
     val standalone = input.matches(standalonePost)
     return ClipboardLink(url, isPost && standalone && input != url)
