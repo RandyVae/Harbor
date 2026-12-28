@@ -5,6 +5,15 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.0.5] - 2026-12-28
+
+### Fixed
+
+- Remove the legacy sponsor entry from the navigation drawer and let system back gestures dismiss the open drawer.
+- Detect direct image, GIF, and video links from URL paths and response MIME types before starting an automatic clipboard download.
+- Inspect X post media metadata during automatic downloads so photos and animated GIFs use their matching download paths.
+- Ignore late download callbacks after a task has been removed from the queue.
+
 ## [Harbor 2.0.4] - 2026-12-27
 
 ### Changed

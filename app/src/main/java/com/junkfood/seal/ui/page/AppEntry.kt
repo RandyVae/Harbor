@@ -1,6 +1,7 @@
 package com.junkfood.seal.ui.page
 
 import android.webkit.CookieManager
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -181,6 +182,7 @@ fun AppEntry(dialogViewModel: DownloadDialogViewModel) {
             AppUpdater()
             YtdlpUpdater()
         }
+        BackHandler(enabled = drawerState.isOpen) { scope.launch { drawerState.close() } }
     }
 }
 
@@ -212,7 +214,6 @@ fun NavGraphBuilder.settingsGraph(
                 onNavigateBack = onNavigateBack,
                 onNavigateToCreditsPage = { onNavigateTo(Route.CREDITS) },
                 onNavigateToUpdatePage = { onNavigateTo(Route.AUTO_UPDATE) },
-                onNavigateToDonatePage = { onNavigateTo(Route.DONATE) },
             )
         }
         animatedComposable(Route.DONATE) { SponsorsPage(onNavigateBack) }

@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Subscriptions
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material.icons.outlined.VolunteerActivism
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cookie
 import androidx.compose.material.icons.rounded.Folder
@@ -88,7 +87,9 @@ fun NavigationDrawer(
         WindowWidthSizeClass.Compact,
         WindowWidthSizeClass.Medium -> {
             ModalNavigationDrawer(
-                gesturesEnabled = gesturesEnabled,
+                // Keep the drawer's horizontal drag recognizer out of the way while
+                // it is visible so Android's edge-back gesture can dismiss it cleanly.
+                gesturesEnabled = gesturesEnabled && !drawerState.isOpen,
                 drawerState = drawerState,
                 drawerContent = {
                     ModalDrawerSheet(drawerState = drawerState, modifier = modifier.width(360.dp)) {
@@ -217,17 +218,6 @@ fun NavigationDrawerSheetContent(
                         .invokeOnCompletion { onNavigateToRoute(Route.SETTINGS) }
                 },
                 selected = currentRoute == Route.SETTINGS_PAGE,
-            )
-
-            NavigationDrawerItem(
-                label = { Text(stringResource(R.string.sponsor)) },
-                icon = { Icon(Icons.Outlined.VolunteerActivism, null) },
-                onClick = {
-                    scope
-                        .launch { onDismissRequest() }
-                        .invokeOnCompletion { onNavigateToRoute(Route.DONATE) }
-                },
-                selected = currentRoute == Route.DONATE,
             )
 
             if (showQuickSettings) {

@@ -46,6 +46,36 @@ object XMediaResolver {
         throw lastError ?: IllegalStateException("X media details are unavailable.")
     }
 
+    /** Resolves every public photo, video, and animated GIF in a copied X post. */
+    fun resolveAll(url: String): List<Task.TypeInfo.XMedia> {
+        val id = statusId(url) ?: error("Enter a public X or Twitter post URL.")
+        var lastError: Exception? = null
+        val sources =
+            mediaRequests(id, XMediaKind.IMAGE).distinctBy { (sourceName, _) -> sourceName }
+        for ((sourceName, requestUrl) in sources) {
+            try {
+                val body = fetchJson(sourceName, requestUrl)
+                val media = parseAllMedia(url, id, body)
+                if (media.isNotEmpty()) return media
+            } catch (exception: Exception) {
+                lastError = exception
+            }
+        }
+        throw lastError ?: IllegalStateException("No public media was found in this X post.")
+    }
+
+    internal fun parseAllMedia(
+        statusUrl: String,
+        statusId: String,
+        body: String,
+    ): List<Task.TypeInfo.XMedia> =
+        XMediaKind.entries
+            .flatMap { kind ->
+                runCatching { parseMedia(statusUrl, statusId, body, kind) }
+                    .getOrDefault(emptyList())
+            }
+            .distinctBy { it.mediaKind to it.mediaUrl }
+
     private fun mediaRequests(statusId: String, mediaKind: XMediaKind): List<Pair<String, String>> {
         val syndicationUrl =
             "https://cdn.syndication.twimg.com/tweet-result" +

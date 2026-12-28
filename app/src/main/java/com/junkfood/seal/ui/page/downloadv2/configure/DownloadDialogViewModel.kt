@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 private const val TAG = "DownloadDialogViewModel"
 
@@ -158,57 +159,51 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         val (url, preferences) = action
 
         startLoading(taskKey = "FetchPlaylist_$url") { generation ->
-                DownloadUtil.getPlaylistOrVideoInfo(
-                        playlistURL = url,
-                        downloadPreferences = preferences,
-                    )
-                    .onSuccess { info ->
-                        withContext(Dispatchers.Main) {
-                            if (!isCurrentRequest(generation)) return@withContext
-                            when (info) {
-                                is PlaylistResult -> {
-                                    mSelectionStateFlow.update {
-                                        SelectionState.PlaylistSelection(result = info)
-                                    }
-                                }
-
-                                is VideoInfo -> {
-                                    mSelectionStateFlow.update {
-                                        SelectionState.FormatSelection(info = info)
-                                    }
+            DownloadUtil.getPlaylistOrVideoInfo(
+                    playlistURL = url,
+                    downloadPreferences = preferences,
+                )
+                .onSuccess { info ->
+                    withContext(Dispatchers.Main) {
+                        if (!isCurrentRequest(generation)) return@withContext
+                        when (info) {
+                            is PlaylistResult -> {
+                                mSelectionStateFlow.update {
+                                    SelectionState.PlaylistSelection(result = info)
                                 }
                             }
-                            finishLoadingRequest(generation)
+
+                            is VideoInfo -> {
+                                mSelectionStateFlow.update {
+                                    SelectionState.FormatSelection(info = info)
+                                }
+                            }
                         }
+                        finishLoadingRequest(generation)
                     }
-                    .onFailure { th ->
-                        showRequestError(generation, action, th)
-                    }
-            }
+                }
+                .onFailure { th -> showRequestError(generation, action, th) }
+        }
     }
 
     private fun fetchFormat(action: Action.FetchFormats) {
         val (url, audioOnly, preferences) = action
 
         startLoading(taskKey = "FetchFormat_$url") { generation ->
-                DownloadUtil.fetchVideoInfoFromUrl(
-                        url = url,
-                        preferences = preferences.copy(extractAudio = audioOnly),
-                        taskKey = "FetchFormat_$url",
-                    )
-                    .onSuccess { info ->
-                        withContext(Dispatchers.Main) {
-                            if (!isCurrentRequest(generation)) return@withContext
-                            mSelectionStateFlow.update {
-                                SelectionState.FormatSelection(info = info)
-                            }
-                            finishLoadingRequest(generation)
-                        }
+            DownloadUtil.fetchVideoInfoFromUrl(
+                    url = url,
+                    preferences = preferences.copy(extractAudio = audioOnly),
+                    taskKey = "FetchFormat_$url",
+                )
+                .onSuccess { info ->
+                    withContext(Dispatchers.Main) {
+                        if (!isCurrentRequest(generation)) return@withContext
+                        mSelectionStateFlow.update { SelectionState.FormatSelection(info = info) }
+                        finishLoadingRequest(generation)
                     }
-                    .onFailure { th ->
-                        showRequestError(generation, action, th)
-                    }
-            }
+                }
+                .onFailure { th -> showRequestError(generation, action, th) }
+        }
     }
 
     private fun downloadWithPreset(
@@ -222,27 +217,83 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
 
     private fun autoDownload(url: String) {
         // Clipboard events must never replace a share, a format picker, or a manual request.
-        if (sheetValueFlow.value != SheetValue.Hidden || selectionStateFlow.value != SelectionState.Idle) return
-        val xMediaKind = autoClipboardXMediaKind(url)
-        if (xMediaKind == XMediaKind.IMAGE) {
-            // A copied X photo permalink already carries an unambiguous media kind.
-            // Resolve it directly instead of asking yt-dlp to interpret the post.
-            // Show progress and let the user retry if the image resolver fails.
-            mSheetValueFlow.value = SheetValue.Expanded
-            resolveAndQueueXMedia(
-                XMediaDownloadRoute.ResolveDirectMedia(url, xMediaKind),
-                DownloadUtil.DownloadPreferences.createFromPreferences(),
-                Action.DownloadXMedia(url, xMediaKind),
-            )
+        if (
+            sheetValueFlow.value != SheetValue.Hidden ||
+                selectionStateFlow.value != SelectionState.Idle
+        )
+            return
+        val preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
+        if (XMediaResolver.isXStatusUrl(url)) {
+            autoDownloadXPost(url, preferences)
             return
         }
-        val preferences = DownloadUtil.DownloadPreferences.createFromPreferences()
-        // X video posts often inherit an audio-only preference. Automatic downloads
-        // should produce a playable video so the clipboard path is predictable.
-        val effectivePreferences =
-            if (XMediaResolver.isXStatusUrl(url)) preferences.copy(extractAudio = false)
-            else preferences
-        downloader.enqueue(Task(url = url, preferences = effectivePreferences))
+
+        startLoading(taskKey = "AutoMedia:$url") { generation ->
+            val detection = detectAutoMedia(url)
+            withContext(Dispatchers.Main) {
+                if (!isCurrentRequest(generation)) return@withContext
+                if (detection != null) {
+                    val parsed = url.toHttpUrlOrNull()
+                    val id = url.hashCode().toUInt().toString(16)
+                    val media =
+                        Task.TypeInfo.XMedia(
+                            mediaUrl = url,
+                            mediaKind = detection.kind,
+                            statusId = "direct-$id",
+                            author = parsed?.host.orEmpty(),
+                            isDirectMedia = detection.isDirectMedia,
+                        )
+                    downloader.enqueue(Task(url = url, type = media, preferences = preferences))
+                } else {
+                    downloader.enqueue(Task(url = url, preferences = preferences))
+                }
+                finishLoadingRequest(generation)
+            }
+        }
+    }
+
+    private fun autoDownloadXPost(url: String, preferences: DownloadUtil.DownloadPreferences) {
+        val explicitKind = autoClipboardXMediaKind(url)
+        startLoading(taskKey = "AutoX:$url") { generation ->
+            val resolution = runCatching {
+                explicitKind?.let { XMediaResolver.resolve(url, it) }
+                    ?: XMediaResolver.resolveAll(url)
+            }
+            if (!isCurrentRequest(generation)) return@startLoading
+            if (explicitKind == XMediaKind.IMAGE && resolution.isFailure) {
+                withContext(Dispatchers.Main) {
+                    if (!isCurrentRequest(generation)) return@withContext
+                    mSheetValueFlow.update { SheetValue.Expanded }
+                    showRequestError(
+                        generation,
+                        Action.DownloadXMedia(url, XMediaKind.IMAGE),
+                        requireNotNull(resolution.exceptionOrNull()),
+                    )
+                }
+                return@startLoading
+            }
+            val media = resolution.getOrNull()
+            withContext(Dispatchers.Main) {
+                if (!isCurrentRequest(generation)) return@withContext
+                val videoPreferences = preferences.copy(extractAudio = false)
+                if (media.isNullOrEmpty()) {
+                    // Keep the existing yt-dlp route available if public media metadata is blocked.
+                    downloader.enqueue(Task(url = url, preferences = videoPreferences))
+                } else {
+                    media
+                        .filter { it.mediaKind != XMediaKind.VIDEO }
+                        .forEach { item ->
+                            downloader.enqueue(
+                                Task(url = url, type = item, preferences = preferences)
+                            )
+                        }
+                    if (media.any { it.mediaKind == XMediaKind.VIDEO }) {
+                        downloader.enqueue(Task(url = url, preferences = videoPreferences))
+                    }
+                }
+                finishLoadingRequest(generation)
+            }
+        }
     }
 
     private fun downloadXMedia(action: Action.DownloadXMedia) {
@@ -262,23 +313,23 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
         action: Action.DownloadXMedia,
     ) {
         startLoading(taskKey = "XMedia:${action.url}") { generation ->
-                try {
-                    val media = XMediaResolver.resolve(route.url, route.mediaKind)
-                    withContext(Dispatchers.Main) {
-                        if (!isCurrentRequest(generation)) return@withContext
-                        media.forEach { item ->
-                            downloader.enqueue(
-                                Task(url = route.url, type = item, preferences = preferences)
-                            )
-                        }
-                        finishLoadingRequest(generation)
+            try {
+                val media = XMediaResolver.resolve(route.url, route.mediaKind)
+                withContext(Dispatchers.Main) {
+                    if (!isCurrentRequest(generation)) return@withContext
+                    media.forEach { item ->
+                        downloader.enqueue(
+                            Task(url = route.url, type = item, preferences = preferences)
+                        )
                     }
-                } catch (cancellation: CancellationException) {
-                    throw cancellation
-                } catch (exception: Exception) {
-                    showRequestError(generation, action, exception)
+                    finishLoadingRequest(generation)
                 }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (exception: Exception) {
+                showRequestError(generation, action, exception)
             }
+        }
     }
 
     private fun runCommand(
@@ -326,20 +377,17 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
     private fun startLoading(taskKey: String, request: suspend (Long) -> Unit) {
         cancel()
         val generation = requestGeneration
-        val job = viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
-            request(generation)
-        }
+        val job =
+            viewModelScope.launch(Dispatchers.IO, start = CoroutineStart.LAZY) {
+                request(generation)
+            }
         mSheetStateFlow.update { SheetState.Loading(taskKey = taskKey, job = job) }
         job.start()
     }
 
     private fun isCurrentRequest(generation: Long): Boolean = generation == requestGeneration
 
-    private suspend fun showRequestError(
-        generation: Long,
-        action: Action,
-        throwable: Throwable,
-    ) {
+    private suspend fun showRequestError(generation: Long, action: Action, throwable: Throwable) {
         if (throwable is CancellationException) throw throwable
         withContext(Dispatchers.Main) {
             if (isCurrentRequest(generation)) {

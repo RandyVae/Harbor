@@ -9,22 +9,21 @@
 <!-- AUTO:START -->
 - 项目路径：`/Users/itou/Documents/ChatGPT/seal`
 - 技术栈：Kotlin / Android / Jetpack Compose / Gradle
-- Git：`main` @ `153ace2b`（2026-12-27），未提交 1 个文件
+- Git：`fix/harbor-2.0.5-drawer-media` @ `00b4aa31`（2026-12-27），未提交 19 个文件
 - 权威记忆文件：
   - 未发现既有记忆文件（本文件即首份记忆）
 - Codex 全局记忆：该项目 cwd 暂无条目（`~/.codex/memories/` 仅覆盖少数目录）
-- 最后同步：2026-12-27 23:27 by `sync.py`
+- 最后同步：2026-12-28 12:39 by `sync.py`
 <!-- AUTO:END -->
 
 ## 当前状态（Agent 收工前必须更新）
 
 - 当前目标：维护 Harbor Android 17 下载器，提供稳定的 X 下载与清晰的剪贴板自动下载体验。
-- 当前阶段：Harbor 2.0.4 已经合并、打 tag 并发布到 GitHub。首页剪贴板卡片、空队列引导、状态筛选与复制链接反馈已更新；原 Harbor PKCS#12 签名密钥已恢复，本地密钥配置保持 ignored。
-- 进行中：无发布阻塞。Release asset 已从 GitHub 下载复验，SHA-256 与本地 APK 一致，证书与已发布 2.0.0 完全匹配。
-- 下一步：按用户实际安装和 X 链接反馈处理后续缺陷。
-- 阻塞与边界：55 项 JVM 测试、12 项 Android 17 API 37.2 仪器测试、Release lint、R8 构建及签名核验通过。R8 APK 未单独安装到 Android 17 模拟器，未做实体设备验收、全 yt-dlp 源穷举或改版后的动效帧分析。Release lint 有 182 条警告和 2 条提示，全仓 ktfmt 检查有既存未格式化文件，改动 Kotlin 文件的定向检查通过。
-- 最近一次更新：2026-12-27，Codex。PR #2 已合并到 main，v2.0.4 Release asset 和 checksum 文件已从 GitHub 回拉核验。
-
+- 当前阶段：Harbor 2.0.5 侧栏清理、Android 系统返回手势和媒体自动分流已实现；JVM、Android 17 仪器测试、Release/R8 构建已通过，待 GitHub PR 与 Release 发布。
+- 进行中：最终 Release ARM64 APK SHA-256 为 `29755da8c6a1cf1301cf33764822cfa6b2a0b43643dba465408c275daf02dd1b`；证书指纹与 Harbor 2.0.4 相同。APK 在 API 37.2 模拟器安装启动，侧栏无赞助入口，系统返回键和左边缘手势均能关闭侧栏。
+- 下一步：推送功能分支、合并 PR、创建 v2.0.5 GitHub Release 并挂载 APK 与校验文件。
+- 阻塞与边界：64 项 JVM 测试、12 项 Android 17 API 37.2 仪器测试、定向 ktfmt 检查、Release lint 和 R8 构建通过。尚未实测真实 X 图片、GIF、视频端点的全组合下载，也未做实体设备验收。整仓 ktfmt 检查仍报未修改文件格式问题。
+- 最近一次更新：2026-12-28，Codex。Android 工程明确使用 compileSdk API 37.2、targetSdk 37。
 ## 关键决策（日期 + 决定 + 原因；只追加）
 
 - 2026-12-26：保留上游 Kotlin namespace 以缩小改动面，使用 Harbor 独立 applicationId、应用名称与下载目录；更新检查在 Harbor 发布渠道配置前关闭。

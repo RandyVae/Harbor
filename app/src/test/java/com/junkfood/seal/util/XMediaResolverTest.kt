@@ -189,6 +189,36 @@ class XMediaResolverTest {
     }
 
     @Test
+    fun automaticResolutionKeepsPhotosVideosAndAnimatedGifsDistinct() {
+        val response =
+            """
+            {
+              "tweet": {
+                "media": {
+                  "photos": [{"type": "photo", "url": "https://pbs.twimg.com/media/photo.jpg"}],
+                  "videos": [{"type": "video", "url": "https://video.twimg.com/ext_tw_video/video.mp4"}],
+                  "all": [{"type": "gif", "url": "https://video.twimg.com/tweet_video/animated.mp4"}]
+                }
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseAllMedia(
+                statusUrl = "https://x.com/harbor_test/status/1234567890123456789",
+                statusId = "1234567890123456789",
+                body = response,
+            )
+
+        assertEquals(
+            setOf(XMediaKind.IMAGE, XMediaKind.VIDEO, XMediaKind.GIF),
+            media.map { it.mediaKind }.toSet(),
+        )
+        assertEquals(3, media.size)
+    }
+
+    @Test
     fun vxTwitterPhotoSelectionSkipsVideoInMixedMediaPost() {
         val response =
             """

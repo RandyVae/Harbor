@@ -72,6 +72,7 @@ data class Task(
             val author: String = "",
             val index: Int = 1,
             val thumbnailUrl: String = "",
+            val isDirectMedia: Boolean = false,
         ) : TypeInfo
 
         @Serializable data object URL : TypeInfo
@@ -181,7 +182,7 @@ data class Task(
                             if (media.index > 1) append(" #${media.index}")
                         },
                     uploader = media.author.ifBlank { "X" },
-                    extractorKey = "Twitter",
+                    extractorKey = if (media.isDirectMedia) "Direct media" else "Twitter",
                     thumbnailUrl =
                         media.thumbnailUrl.ifBlank {
                             if (media.mediaKind == XMediaKind.IMAGE) media.mediaUrl else ""
