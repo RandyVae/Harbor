@@ -38,6 +38,10 @@ struct AutoClipboardAndKindTests {
         #expect(AutoMediaKind.classify(urlString: "https://cdn.example.com/song.m4a") == .audio)
         #expect(AutoMediaKind.classify(urlString: "https://cdn.example.com/clip.mp4") == .video)
         #expect(AutoMediaKind.classify(urlString: "https://cdn.example.com/file", contentType: "image/gif") == .gif)
+        #expect(AutoMediaKind.detectSourceKind(urlString: "【跳舞视频】 https://b23.tv/BV1ZNfwYWEvZ") == .bilibili)
+        let biliClip = AutoClipboardEngine.extractClipboardLink(from: "【跳舞视频】 https://b23.tv/BV1ZNfwYWEvZ")
+        #expect(biliClip?.url == "https://b23.tv/BV1ZNfwYWEvZ")
+        #expect(biliClip?.shouldWriteBackCleaned == false)
     }
 }
 

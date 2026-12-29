@@ -17,6 +17,13 @@ public enum AutoClipboardEngine {
         options: [.caseInsensitive]
     )
 
+    private static let bareBilibiliRegex = try! NSRegularExpression(
+        pattern: #"(?<![\w@./:=?&])(?:(?:www|m)\.)?(?:bilibili\.com|b23\.tv|bili2233\.cn)/[^\s<>"']+"#,
+        options: [.caseInsensitive]
+    )
+
+    private static let trailingPunctuation = CharacterSet(charactersIn: ".,!?)]}，。！？）】」》")
+
     private static let urlFinder = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.link.rawValue)
 
     /// Extracts a single safe HTTPS link from clipboard or shared text.
@@ -32,7 +39,8 @@ public enum AutoClipboardEngine {
         guard urls.count == 1, let rawURL = urls.first else {
             return nil
         }
-        guard let components = URLComponents(string: rawURL),
+        let normalizedURL = BilibiliMediaResolver.normalizeURL(rawURL)
+        guard let components = URLComponents(string: normalizedURL),
               components.scheme?.lowercased() == "https",
               components.user == nil,
               components.password == nil,
@@ -43,31 +51,47 @@ public enum AutoClipboardEngine {
             return nil
         }
 
-        let isXPost = XMediaResolver.isXStatusURL(rawURL)
-        if !isXPost && input != rawURL {
+        let isXPost = XMediaResolver.isXStatusURL(normalizedURL)
+        let isBilibiliShare = BilibiliMediaResolver.isBilibiliShareURL(normalizedURL)
+        if !isXPost && !isBilibiliShare && input != rawURL && input != normalizedURL {
             return nil
         }
 
         let nsRange = NSRange(input.startIndex..<input.endIndex, in: input)
         let isStandalone = standalonePostRegex.firstMatch(in: input, range: nsRange) != nil
-        if isXPost, let canonical = XMediaResolver.canonicalStatusURL(from: rawURL) {
+        if isXPost, let canonical = XMediaResolver.canonicalStatusURL(from: normalizedURL) {
             return ClipboardLink(url: canonical, shouldWriteBackCleaned: isStandalone && input != canonical)
         }
-        return ClipboardLink(url: rawURL, shouldWriteBackCleaned: false)
+        return ClipboardLink(url: normalizedURL, shouldWriteBackCleaned: false)
     }
 
     public static func extractURLs(from text: String) -> [String] {
-        guard let detector = urlFinder else { return [] }
+        var matches: [(Int, String)] = []
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        var results: [String] = []
-        detector.enumerateMatches(in: text, options: [], range: range) { match, _, _ in
-            guard let match, let url = match.url else { return }
-            let scheme = url.scheme?.lowercased() ?? ""
-            if scheme == "https" || scheme == "http" {
-                let raw = Range(match.range, in: text).map { String(text[$0]) } ?? url.absoluteString
-                if !results.contains(raw) {
-                    results.append(raw)
+
+        if let detector = urlFinder {
+            detector.enumerateMatches(in: text, options: [], range: range) { match, _, _ in
+                guard let match, let url = match.url else { return }
+                let scheme = url.scheme?.lowercased() ?? ""
+                if scheme == "https" || scheme == "http" {
+                    let raw = Range(match.range, in: text).map { String(text[$0]) } ?? url.absoluteString
+                    let trimmed = raw.trimmingCharacters(in: trailingPunctuation)
+                    matches.append((match.range.location, BilibiliMediaResolver.normalizeURL(trimmed)))
                 }
+            }
+        }
+
+        bareBilibiliRegex.enumerateMatches(in: text, options: [], range: range) { match, _, _ in
+            guard let match, let r = Range(match.range, in: text) else { return }
+            let raw = String(text[r]).trimmingCharacters(in: trailingPunctuation)
+            let normalized = BilibiliMediaResolver.normalizeURL("https://\(raw)")
+            matches.append((match.range.location, normalized))
+        }
+
+        var results: [String] = []
+        for (_, candidate) in matches.sorted(by: { $0.0 < $1.0 }) {
+            if !results.contains(candidate) {
+                results.append(candidate)
             }
         }
         return results

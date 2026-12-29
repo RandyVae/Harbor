@@ -445,12 +445,39 @@ class DownloaderV2Impl(private val appContext: Context) : DownloaderV2, KoinComp
                             progressCallback = progressCallback,
                         )
                     } else {
-                        DownloadUtil.downloadVideo(
-                            videoInfo = videoInfo,
-                            taskId = id,
-                            downloadPreferences = preferences,
-                            progressCallback = progressCallback,
-                        )
+                        val primaryResult =
+                            DownloadUtil.downloadVideo(
+                                videoInfo = videoInfo,
+                                taskId = id,
+                                downloadPreferences = preferences,
+                                progressCallback = progressCallback,
+                            )
+                        val primaryErr = primaryResult.exceptionOrNull()
+                        if (
+                            primaryErr != null &&
+                                primaryErr is Exception &&
+                                primaryErr !is YoutubeDL.CanceledException &&
+                                primaryErr !is CancellationException
+                        ) {
+                            val fallback =
+                                runCatching { task.resolveDownloadFallback() }.getOrNull()
+                            if (fallback != null) {
+                                updateTrackedTask(task) { current ->
+                                    if (current.downloadState is Canceled) null
+                                    else current.copy(fallbackVideo = fallback)
+                                }
+                                DownloadUtil.downloadXMedia(
+                                    media = fallback,
+                                    taskId = id,
+                                    preferences = preferences,
+                                    progressCallback = progressCallback,
+                                )
+                            } else {
+                                primaryResult
+                            }
+                        } else {
+                            primaryResult
+                        }
                     }
                 downloadResult
                     .onSuccess { pathList ->

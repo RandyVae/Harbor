@@ -54,6 +54,7 @@ public enum XMediaChoice: String, CaseIterable, Codable, Sendable, Identifiable 
 /// Source classification badge shown live as the user pastes or edits a link.
 public enum LinkSourceKind: String, Sendable, Equatable {
     case xPost
+    case bilibili
     case directVideo
     case directAudio
     case directImage
@@ -65,6 +66,7 @@ public enum LinkSourceKind: String, Sendable, Equatable {
     public var systemImage: String {
         switch self {
         case .xPost: "at"
+        case .bilibili: "play.tv"
         case .directVideo: "film"
         case .directAudio: "waveform"
         case .directImage: "photo"
@@ -128,6 +130,9 @@ public struct ResolvedMediaCandidate: Identifiable, Codable, Sendable, Equatable
     public let isAnimatedGifMP4: Bool
     public let isHLS: Bool
     public let suggestedExtension: String
+    public let backupMediaURLs: [String]
+    public let httpHeaders: [String: String]
+    public let requiresChunkedRange: Bool
 
     public init(
         id: String? = nil,
@@ -141,7 +146,10 @@ public struct ResolvedMediaCandidate: Identifiable, Codable, Sendable, Equatable
         thumbnailURL: String? = nil,
         isAnimatedGifMP4: Bool = false,
         isHLS: Bool = false,
-        suggestedExtension: String? = nil
+        suggestedExtension: String? = nil,
+        backupMediaURLs: [String] = [],
+        httpHeaders: [String: String] = [:],
+        requiresChunkedRange: Bool = false
     ) {
         self.id = id ?? "\(statusID ?? "direct")_\(mediaKind.rawValue)_\(index)_\(mediaURL.hashValue)"
         self.sourceURL = sourceURL
@@ -155,6 +163,34 @@ public struct ResolvedMediaCandidate: Identifiable, Codable, Sendable, Equatable
         self.isAnimatedGifMP4 = isAnimatedGifMP4
         self.isHLS = isHLS
         self.suggestedExtension = suggestedExtension ?? Self.defaultExtension(for: mediaURL, kind: mediaKind, isAnimatedGifMP4: isAnimatedGifMP4)
+        self.backupMediaURLs = backupMediaURLs
+        self.httpHeaders = httpHeaders
+        self.requiresChunkedRange = requiresChunkedRange
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, sourceURL, mediaURL, mediaKind, title, author, statusID, index
+        case thumbnailURL, isAnimatedGifMP4, isHLS, suggestedExtension
+        case backupMediaURLs, httpHeaders, requiresChunkedRange
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        sourceURL = try c.decode(String.self, forKey: .sourceURL)
+        mediaURL = try c.decode(String.self, forKey: .mediaURL)
+        mediaKind = try c.decode(MediaKind.self, forKey: .mediaKind)
+        title = try c.decode(String.self, forKey: .title)
+        author = try c.decode(String.self, forKey: .author)
+        statusID = try c.decodeIfPresent(String.self, forKey: .statusID)
+        index = try c.decode(Int.self, forKey: .index)
+        thumbnailURL = try c.decodeIfPresent(String.self, forKey: .thumbnailURL)
+        isAnimatedGifMP4 = try c.decode(Bool.self, forKey: .isAnimatedGifMP4)
+        isHLS = try c.decode(Bool.self, forKey: .isHLS)
+        suggestedExtension = try c.decode(String.self, forKey: .suggestedExtension)
+        backupMediaURLs = try c.decodeIfPresent([String].self, forKey: .backupMediaURLs) ?? []
+        httpHeaders = try c.decodeIfPresent([String: String].self, forKey: .httpHeaders) ?? [:]
+        requiresChunkedRange = try c.decodeIfPresent(Bool.self, forKey: .requiresChunkedRange) ?? false
     }
 
     private static func defaultExtension(for mediaURL: String, kind: MediaKind, isAnimatedGifMP4: Bool) -> String {
@@ -252,6 +288,9 @@ public struct DownloadTaskRecord: Identifiable, Codable, Sendable, Equatable {
     public var createdAt: Date
     public var completedAt: Date?
     public var libraryItemID: UUID?
+    public var backupMediaURLs: [String]
+    public var httpHeaders: [String: String]
+    public var requiresChunkedRange: Bool
 
     public init(
         id: UUID = UUID(),
@@ -269,7 +308,10 @@ public struct DownloadTaskRecord: Identifiable, Codable, Sendable, Equatable {
         status: DownloadStatus = .queued,
         createdAt: Date = Date(),
         completedAt: Date? = nil,
-        libraryItemID: UUID? = nil
+        libraryItemID: UUID? = nil,
+        backupMediaURLs: [String] = [],
+        httpHeaders: [String: String] = [:],
+        requiresChunkedRange: Bool = false
     ) {
         self.id = id
         self.sourceURL = sourceURL
@@ -287,6 +329,39 @@ public struct DownloadTaskRecord: Identifiable, Codable, Sendable, Equatable {
         self.createdAt = createdAt
         self.completedAt = completedAt
         self.libraryItemID = libraryItemID
+        self.backupMediaURLs = backupMediaURLs
+        self.httpHeaders = httpHeaders
+        self.requiresChunkedRange = requiresChunkedRange
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id, sourceURL, mediaURL, mediaKind, choice, title, author, statusID
+        case thumbnailURL, isAnimatedGifMP4, isHLS, suggestedExtension
+        case status, createdAt, completedAt, libraryItemID
+        case backupMediaURLs, httpHeaders, requiresChunkedRange
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        sourceURL = try c.decode(String.self, forKey: .sourceURL)
+        mediaURL = try c.decodeIfPresent(String.self, forKey: .mediaURL)
+        mediaKind = try c.decode(MediaKind.self, forKey: .mediaKind)
+        choice = try c.decode(XMediaChoice.self, forKey: .choice)
+        title = try c.decode(String.self, forKey: .title)
+        author = try c.decode(String.self, forKey: .author)
+        statusID = try c.decodeIfPresent(String.self, forKey: .statusID)
+        thumbnailURL = try c.decodeIfPresent(String.self, forKey: .thumbnailURL)
+        isAnimatedGifMP4 = try c.decode(Bool.self, forKey: .isAnimatedGifMP4)
+        isHLS = try c.decode(Bool.self, forKey: .isHLS)
+        suggestedExtension = try c.decode(String.self, forKey: .suggestedExtension)
+        status = try c.decode(DownloadStatus.self, forKey: .status)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt)
+        libraryItemID = try c.decodeIfPresent(UUID.self, forKey: .libraryItemID)
+        backupMediaURLs = try c.decodeIfPresent([String].self, forKey: .backupMediaURLs) ?? []
+        httpHeaders = try c.decodeIfPresent([String: String].self, forKey: .httpHeaders) ?? [:]
+        requiresChunkedRange = try c.decodeIfPresent(Bool.self, forKey: .requiresChunkedRange) ?? false
     }
 }
 

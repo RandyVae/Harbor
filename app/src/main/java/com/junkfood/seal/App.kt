@@ -44,11 +44,18 @@ import com.yausername.aria2c.Aria2c
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.locks.ReentrantReadWriteLock
+import kotlin.concurrent.read
+import kotlin.concurrent.write
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.koin.androidContext
 import org.koin.android.ext.koin.androidLogger
 import org.koin.core.context.startKoin
@@ -99,7 +106,9 @@ class App : Application() {
         }
         if (Build.VERSION.SDK_INT >= 26) NotificationUtil.createNotificationChannel()
 
+        runtimeInitStarted = true
         applicationScope.launch((Dispatchers.IO)) {
+            var initError: Throwable? = null
             try {
                 File(videoDownloadDir).mkdirs()
                 YoutubeDL.init(this@App)
@@ -112,7 +121,14 @@ class App : Application() {
                 }
                 UpdateUtil.deleteOutdatedApk()
             } catch (th: Throwable) {
+                initError = th
                 withContext(Dispatchers.Main) { startCrashReportActivity(th) }
+            } finally {
+                if (initError == null) {
+                    runtimeInitDeferred.complete(Unit)
+                } else {
+                    runtimeInitDeferred.completeExceptionally(initError)
+                }
             }
         }
 
@@ -144,9 +160,44 @@ class App : Application() {
         lateinit var packageInfo: PackageInfo
 
         private val serviceLock = Any()
+        private val ytDlpLock = ReentrantReadWriteLock()
+        @Volatile private var runtimeInitStarted = false
+        @Volatile private var runtimeInitDeferred = CompletableDeferred<Unit>()
         @Volatile var isServiceRunning = false
         private var isServiceBinding = false
         private var pendingStop = false
+
+        fun ensureRuntimeReady(timeoutMs: Long = 30_000L) {
+            if (!runtimeInitStarted) return
+            val deferred = runtimeInitDeferred
+            if (deferred.isCompleted && !deferred.isCancelled) {
+                if (deferred.getCompletionExceptionOrNull() == null) return
+            }
+            val completed = runBlocking {
+                withTimeoutOrNull(timeoutMs) {
+                    runCatching { deferred.await() }
+                    true
+                } ?: false
+            }
+            if (!completed) {
+                throw IllegalStateException("Download engine initialization timed out.")
+            }
+            deferred.getCompletionExceptionOrNull()?.let {
+                // Retry once synchronously if startup extraction previously failed.
+                synchronized(ytDlpLock) {
+                    runCatching {
+                        YoutubeDL.init(context)
+                        FFmpeg.init(context)
+                        Aria2c.init(context)
+                        runtimeInitDeferred = CompletableDeferred<Unit>().apply { complete(Unit) }
+                    }.onFailure { retryErr -> throw retryErr }
+                }
+            }
+        }
+
+        internal inline fun <T> withYtDlpReadLock(block: () -> T): T = ytDlpLock.read(block)
+
+        internal inline fun <T> withYtDlpWriteLock(block: () -> T): T = ytDlpLock.write(block)
 
         private val connection =
             object : ServiceConnection {

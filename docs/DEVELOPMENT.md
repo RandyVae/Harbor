@@ -1,10 +1,10 @@
 # Harbor Android 开发指南
 
-本文对应 [v2.1.4 源码](https://github.com/RandyVae/Harbor/tree/v2.1.4)。接手时先看[交接记录](HANDOVER.md)，了解已发布安装包、测试范围与尚未解决的问题。
+本文对应 [v2.1.5 源码](https://github.com/RandyVae/Harbor/tree/v2.1.5)。接手时先看[交接记录](HANDOVER.md)，了解已发布安装包、测试范围与尚未解决的问题。
 
 ## 识别工程与版本
 
-| 项目 | v2.1.4 基线 |
+| 项目 | v2.1.5 基线 |
 |---|---|
 | 应用 | Harbor，基于 [Seal](https://github.com/JunkFood02/Seal)，沿用 GPL-3.0 和上游署名 |
 | 安装与源码 | 正式包 `com.harbor.downloader`，Kotlin 命名空间 `com.junkfood.seal` |
@@ -12,7 +12,7 @@
 | 工具链 | JDK 21，Gradle Wrapper 9.6.0，AGP 9.4.0，Build Tools 37.0.0 |
 | 核心依赖 | `youtubedl-android 0.18.1`（含 QuickJS 与新版 FFmpeg）、`MMKV 1.3.17`（64 位 ELF 全量 `16 KB` 对齐） |
 | 界面 | Kotlin、Jetpack Compose、Compose BOM 2026.12.00、Material 3 1.5.0 |
-| 分发 | generic Release，R8，基础 versionCode 201040400，ARM64 为 201040402 |
+| 分发 | generic Release，R8，基础 versionCode 201050400，ARM64 为 201050402 |
 
 以上为该版本使用的配置。后续升级 SDK 时，分别核对编译平台、目标 API、依赖版本和设备系统。界面动效、返回手势和无障碍需要独立验收。
 
@@ -22,7 +22,7 @@
 git status --short --branch
 git log -1 --oneline
 git remote -v
-git rev-parse 'v2.1.4^{commit}'
+git rev-parse 'v2.1.5^{commit}'
 ```
 
 ## 从入口跟到输出文件

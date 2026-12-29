@@ -1,13 +1,13 @@
 # Harbor 项目交接记录
 
-**更新日期：2026-12-28。** 当前代码基线与正式发布包均为 **Harbor v2.1.4**，仓库 GitHub 门面（中英繁三语 README、品牌横幅、截图画廊、社区模板、Topics 与 Discussions）已全部上线。新会话开工请依次阅读 [MEMORY.md](../MEMORY.md)、[.ai/HANDOFF.md](../.ai/HANDOFF.md)、本文档及[开发指南](DEVELOPMENT.md)。
+**更新日期：2026-12-29。** 当前代码基线与正式发布包均为 **Harbor v2.1.5**（Android 与 iOS 双端同步修复 B 站与推特/X 全场景下载）。新会话开工请依次阅读 [MEMORY.md](../MEMORY.md)、[.ai/HANDOFF.md](../.ai/HANDOFF.md)、本文档及[开发指南](DEVELOPMENT.md)。
 
-## 当前可复核的发布基线（v2.1.4）
+## 当前可复核的发布基线（v2.1.5）
 
 - **仓库与远程**：[RandyVae/Harbor](https://github.com/RandyVae/Harbor)（本机远程名 `harbor`）；`origin` 指向只读上游 Seal，严禁向 `origin` 推送。
-- **发布版本**：[Harbor v2.1.4 Release](https://github.com/RandyVae/Harbor/releases/tag/v2.1.4)。
-- **正式安装包**：`Harbor-2.1.4-generic-arm64-v8a-release.apk` · 约 `61 MB` · 包名 `com.harbor.downloader` · `versionCode = 201040402`。
-- **APK SHA-256**：`f251bbc61e272d5bc60116be42b54932005dd99028d49ae29af1be74a59a37de`。
+- **发布版本**：[Harbor v2.1.5 Release](https://github.com/RandyVae/Harbor/releases/tag/v2.1.5)。
+- **正式安装包**：`Harbor-2.1.5-generic-arm64-v8a-release.apk` · 约 `61 MB` · 包名 `com.harbor.downloader` · `versionCode = 201050402`。
+- **APK SHA-256**：`a7b8e371b907eec216e722ea80126a57db216a095c0d83471456fb77abf412ff`。
 - **RSA-4096 签名证书 SHA-256**：`03aae55426d72096cd51e6814a5febda1b264d294bbe927e652c67b9b82be6b8`。所有后续正式发布必须沿用本机忽略配置 `keystore.properties` 中的原密钥，确保用户可覆盖升级。
 
 ## 历史 v2.0.5 待查问题（均已闭环）
@@ -27,16 +27,18 @@
 | `v2.1.3` | 升级 `mmkv 1.3.17` 与 `youtubedl-android 0.18.1`（含 `libqjs.so`），保留全部 4 架构并实现 7/7 ARM64 `.so` `16 KB`（`0x4000`）页对齐；打通 `RandyVae/Harbor` 应用内自动更新（含 `.part` 原子下载、APK 文件头校验与精确 `[-.]` ABI 匹配）；清零 3 个无用图标与 68 个无用字符串键。 |
 | GitHub 门面改版（`21748b12`） | 新增 `README.md` / `README.zh-CN.md` / `README.zh-HK.md`、`docs/assets/harbor-hero.png` 横幅与 6 张优化实测截图；清理旧 `translations/README-*.md` 与旧 Seal `fastlane` 元数据；重写 `CONTRIBUTING.md`、`CODE_OF_CONDUCT.md`、`.github/ISSUE_TEMPLATE/*` 与 `PULL_REQUEST_TEMPLATE.md`；开启 GitHub Discussions 并配置 17 个 Topics。 |
 | `v2.1.4` | 彻底修复 B 站视频下载：针对腾讯 EdgeOne（无 `Range` 返回 `HTTP 567`）与 Akamai（无/开放式/超大 `Range` 返回 `HTTP 403`）强制 `--http-chunk-size 10M` 并绕过 `aria2c`；裸域名 `bilibili.com` / `bilibili.tv` 规范化补齐 `www.` 并升级 `https://`；修复 B 站带文案 `b23.tv` 分享输入提取与剪贴板识别（不覆写剪贴板）；修复多 P 合集 `--playlist-items` 被 `--no-playlist` 覆盖永远只下 `p01`；放宽 `SubtitleFormat` / `Thumbnail` 默认值并启用 `coerceInputValues = true` 兼容内联 CC 字幕与显式 `null`；跳过 B 站页面 `AutoMediaProbe` `HEAD` 探测避免触发 `HTTP 412`。 |
+| `v2.1.5` | Android + iOS 双端同步加固 B 站与推特/X 全场景下载：新增纯原生 `BilibiliMediaResolver`（`finger/spi` + `view` + WBI 签名 `playurl` 720P MP4 + 8 MB `Range` 分块下载与备用 CDN 切换），规范化 `m.bilibili.com` 并剥离追踪参数、预解析 `b23.tv`；Android 补齐 `App.ensureRuntimeReady()` + `ytDlpLock` 读写锁、代理感知 `NetworkUtil.clientFor(...)`、`XMediaResolver` 级联重排（`FxTwitter` → `VxTwitter` → `syndication`）、引用推文视频、`variants` 优先 MP4、多视频拆分入队、下载阶段自动回退及直连 `video.twimg.com` MP4；iOS 完整对齐 `v2.1.5`（含 `LinkSourceKind.bilibili`、分享文案提取、`httpHeaders` 透传至下载与 HLS 导出）。 |
 
-## 最新验收证据（v2.1.4 Release R8）
+## 最新验收证据（v2.1.5 Release R8 & iOS 27）
 
 | 验证项 | 结果 |
 | --- | --- |
-| JVM 单元测试 | `81/81` 通过（新增 `BilibiliDownloadOptionsTest` 7 项测试，0 失败 / 0 错误 / 0 跳过） |
-| Release Lint | `Errors/Fatals: 0`、`Aligned16KB: 0`、`UnusedResources: 0`、`StringFormatCount: 0`、`VectorPath: 0` |
-| 原生库 16 KB 对齐 | 全部 `7/7` ARM64 ELF64 `.so` `PT_LOAD` 对齐 `0x4000`，保留 `arm64-v8a`、`armeabi-v7a`、`x86`、`x86_64` |
-| Android 17.2 Pixel 9 Pro（B 站端到端） | `www` + `FormatPage`（`BV1Fs2WzTEqC`，`9,956,172 B`，`hevc 1080×1920` + `aac`）、`b23.tv` 带文案 + `Preset`（`BV1VB2WztE1U`，`23,881,190 B`，`hevc 1920×1080` + `aac`）、裸 `bilibili.com` 多分块（`BV1qo2LzGE4X`，`37,424,597 B`，`hevc 1920×838` + `aac`）、多 P 合集选 P2（`BV15gSjz5Eh5_p2`，`12,356,829 B`，`hevc 1920×810` + `aac`）全部 `ffmpeg -xerror` 解码 `0` 错误 |
-| Android 17.2 Pixel 9 Pro（X 回归 & UI） | X 图片（`72,274 B`）与 X 视频（`5,906,625 B`，`h264 1920×1080` + `aac`，`ffmpeg -xerror` 解码 `0` 错误）均正常；首页显示 `5 videos, 1 image`，筛选栏与卡片零截断重叠 |
+| Android JVM 单元测试 | `87/87` 通过（0 失败 / 0 错误 / 0 跳过） |
+| Android Release Lint | `Errors/Fatals: 0`、`Aligned16KB: 0`、`UnusedResources: 0`、`StringFormatCount: 0`、`VectorPath: 0` |
+| 原生库 16 KB 对齐 | 全部 `7/7` ARM64 ELF64 `.so` `PT_LOAD` 对齐 `0x4000`，保留 4 架构 |
+| Android 17.2 Pixel 9 Pro（B 站舞蹈 + 多 P） | `b23.tv` 舞蹈（`BV1ZNfwYWEvZ`，`11,523,318 B`）、`m.bilibili.com` 舞蹈带追踪参数（`BV1ocoQYpE84`，`2,287,988 B`）、多 P `?p=2`（`BV15gSjz5Eh5_p2`，`5,172,527 B`）全部 `ffmpeg -xerror` 解码 `0` 错误 |
+| Android 17.2 Pixel 9 Pro（X 回归 & UI） | `/video/1`（`5,906,633 B`，`h264 1920×1080` + `aac`，`ffmpeg -xerror` `0` 错误）、图片（`72,274 B`）、GIF（`677,295 B`）；首页准确汇总 `4 videos, 1 image, 1 GIF` |
+| iOS 27（`iPhone 18 Pro` + 双端 Release） | `xcodegen generate` + `xcodebuild test` 全量通过 + `iphoneos` / `iphonesimulator` Release 构建均成功 |
 
 实测公开回归样本与 FFmpeg 解码校验命令（帖子可能随时间变动，复测请记录日期）：
 

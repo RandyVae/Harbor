@@ -359,4 +359,76 @@ class XMediaResolverTest {
             media.map { it.mediaKind },
         )
     }
+
+    @Test
+    fun fxTwitterPrefersHighestBitrateMp4VariantAndReadsQuoteTweetMedia() {
+        val body =
+            """
+            {
+              "tweet": {
+                "author": {"screen_name": "quoter"},
+                "media": {},
+                "quote": {
+                  "media": {
+                    "videos": [{
+                      "type": "video",
+                      "url": "https://video.twimg.com/amplify_video/55/pl/master.m3u8",
+                      "variants": [
+                        {"bitrate": 0, "content_type": "application/x-mpegURL", "url": "https://video.twimg.com/amplify_video/55/pl/master.m3u8"},
+                        {"bitrate": 832000, "content_type": "video/mp4", "url": "https://video.twimg.com/amplify_video/55/vid/640x360/low.mp4"},
+                        {"bitrate": 2176000, "content_type": "video/mp4", "url": "https://video.twimg.com/amplify_video/55/vid/1280x720/high.mp4"}
+                      ]
+                    }]
+                  }
+                }
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://x.com/quoter/status/55",
+                statusId = "55",
+                body = body,
+                mediaKind = XMediaKind.VIDEO,
+            )
+
+        assertEquals(
+            "https://video.twimg.com/amplify_video/55/vid/1280x720/high.mp4",
+            media.single().mediaUrl,
+        )
+    }
+
+    @Test
+    fun vxTwitterReadsQuotedTweetMediaAndRecognizesMirrorDomains() {
+        val body =
+            """
+            {
+              "user_name": "Quoter",
+              "media_extended": [],
+              "qrt": {
+                "media_extended": [
+                  {"type": "video", "url": "https://video.twimg.com/ext_tw_video/77/vid/dance.mp4"}
+                ]
+              }
+            }
+            """
+                .trimIndent()
+
+        val media =
+            XMediaResolver.parseMedia(
+                statusUrl = "https://fxtwitter.com/quoter/status/77",
+                statusId = "77",
+                body = body,
+                mediaKind = XMediaKind.VIDEO,
+            )
+        assertEquals(
+            "https://video.twimg.com/ext_tw_video/77/vid/dance.mp4",
+            media.single().mediaUrl,
+        )
+        assertTrue(XMediaResolver.isXStatusUrl("https://fxtwitter.com/user/status/77"))
+        assertTrue(XMediaResolver.isXStatusUrl("https://vxtwitter.com/user/status/77"))
+        assertTrue(XMediaResolver.isXStatusUrl("https://fixupx.com/user/status/77"))
+    }
 }

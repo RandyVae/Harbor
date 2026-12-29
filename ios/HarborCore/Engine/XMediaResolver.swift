@@ -10,6 +10,10 @@ public actor XMediaResolver {
     private static let allowedXHosts: Set<String> = [
         "x.com", "www.x.com", "mobile.x.com", "m.x.com",
         "twitter.com", "www.twitter.com", "mobile.twitter.com", "m.twitter.com",
+        "fxtwitter.com", "www.fxtwitter.com",
+        "vxtwitter.com", "www.vxtwitter.com",
+        "fixupx.com", "www.fixupx.com",
+        "fixvx.com", "www.fixvx.com",
     ]
     private static let gifTypes: Set<String> = ["gif", "animated_gif", "animatedgif"]
     private static let base36Chars = Array("0123456789abcdefghijklmnopqrstuvwxyz")
@@ -34,7 +38,7 @@ public actor XMediaResolver {
             let config = URLSessionConfiguration.ephemeral
             config.timeoutIntervalForRequest = 7
             config.timeoutIntervalForResource = 10
-            config.httpAdditionalHeaders = ["User-Agent": "Harbor-iOS/2.1.3"]
+            config.httpAdditionalHeaders = ["User-Agent": "Harbor-iOS/2.1.5"]
             self.session = URLSession(configuration: config)
         }
     }
@@ -220,7 +224,7 @@ public actor XMediaResolver {
 
     private func fetchData(sourceName: String, url: URL) async throws -> Data {
         var request = URLRequest(url: url)
-        request.setValue("Harbor-iOS/2.1.3", forHTTPHeaderField: "User-Agent")
+        request.setValue("Harbor-iOS/2.1.5", forHTTPHeaderField: "User-Agent")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
@@ -243,9 +247,9 @@ public actor XMediaResolver {
 
         switch preferredKind {
         case .gif:
-            return [("X syndication", syndication), ("VxTwitter", vxTwitter), ("FxTwitter", fxTwitter)]
+            return [("VxTwitter", vxTwitter), ("FxTwitter", fxTwitter), ("X syndication", syndication)]
         case .video, .image, .audio:
-            return [("X syndication", syndication), ("FxTwitter", fxTwitter), ("VxTwitter", vxTwitter)]
+            return [("FxTwitter", fxTwitter), ("VxTwitter", vxTwitter), ("X syndication", syndication)]
         }
     }
 
@@ -289,8 +293,8 @@ public actor XMediaResolver {
 
         if let tweet = root["tweet"] as? [String: Any] {
             candidates = parseFxTwitter(tweet: tweet, kind: kind)
-        } else if let extended = root["media_extended"] as? [[String: Any]] {
-            candidates = parseVxTwitter(items: extended, kind: kind)
+        } else if root["media_extended"] is [[String: Any]] {
+            candidates = parseVxTwitter(root: root, kind: kind)
         } else {
             candidates = parseSyndication(root: root, kind: kind)
         }
@@ -322,7 +326,8 @@ public actor XMediaResolver {
                 thumbnailURL: item.thumbnailURL ?? fallbackPoster,
                 isAnimatedGifMP4: isGifMP4,
                 isHLS: item.url.lowercased().contains(".m3u8"),
-                suggestedExtension: kind == .image ? originalImageExtension(from: item.url) : (isGifMP4 ? "mp4" : "mp4")
+                suggestedExtension: kind == .image ? originalImageExtension(from: item.url) : "mp4",
+                httpHeaders: ["Referer": "https://x.com/"]
             )
         }
     }
@@ -351,7 +356,18 @@ public actor XMediaResolver {
     }
 
     private static func parseFxTwitter(tweet: [String: Any], kind: MediaKind) -> [(String, String?)] {
-        guard let media = tweet["media"] as? [String: Any] else { return [] }
+        if let media = tweet["media"] as? [String: Any] {
+            let primary = parseFxMediaItems(media: media, kind: kind)
+            if !primary.isEmpty { return primary }
+        }
+        if let quote = tweet["quote"] as? [String: Any],
+           let quoteMedia = quote["media"] as? [String: Any] {
+            return parseFxMediaItems(media: quoteMedia, kind: kind)
+        }
+        return []
+    }
+
+    private static func parseFxMediaItems(media: [String: Any], kind: MediaKind) -> [(String, String?)] {
         let items: [[String: Any]]
         switch kind {
         case .image:
@@ -366,15 +382,33 @@ public actor XMediaResolver {
             items = []
         }
         return items.compactMap { item in
-            guard let rawURL = item["url"] as? String else { return nil }
-            let resolved = kind == .image ? originalImageURL(rawURL) : supportedVideoURL(rawURL)
+            let resolved: String?
+            if kind == .image {
+                guard let rawURL = item["url"] as? String else { return nil }
+                resolved = originalImageURL(rawURL)
+            } else {
+                let candidate = bestVideoVariant(in: item) ?? (item["url"] as? String)
+                resolved = candidate.flatMap { supportedVideoURL($0) }
+            }
             guard let resolved else { return nil }
             let thumb = item["thumbnail_url"] as? String
             return (resolved, thumb)
         }
     }
 
-    private static func parseVxTwitter(items: [[String: Any]], kind: MediaKind) -> [(String, String?)] {
+    private static func parseVxTwitter(root: [String: Any], kind: MediaKind) -> [(String, String?)] {
+        if let primaryItems = root["media_extended"] as? [[String: Any]] {
+            let primary = parseVxMediaItems(items: primaryItems, kind: kind)
+            if !primary.isEmpty { return primary }
+        }
+        if let qrt = root["qrt"] as? [String: Any],
+           let qrtItems = qrt["media_extended"] as? [[String: Any]] {
+            return parseVxMediaItems(items: qrtItems, kind: kind)
+        }
+        return []
+    }
+
+    private static func parseVxMediaItems(items: [[String: Any]], kind: MediaKind) -> [(String, String?)] {
         items.compactMap { item in
             let type = mediaType(of: item)
             let matches: Bool
@@ -437,8 +471,8 @@ public actor XMediaResolver {
 
     private static func bestVideoVariant(in object: [String: Any]) -> String? {
         if let variants = object["variants"] as? [[String: Any]] {
-            let valid = variants.compactMap { variant -> (String, Int64)? in
-                guard let rawURL = variant["url"] as? String,
+            let valid = variants.compactMap { variant -> (url: String, bitrate: Int64, isMP4: Bool)? in
+                guard let rawURL = (variant["url"] as? String) ?? (variant["src"] as? String),
                       supportedVideoURL(rawURL) != nil else { return nil }
                 let bitrate: Int64
                 if let num = variant["bitrate"] as? NSNumber {
@@ -448,10 +482,16 @@ public actor XMediaResolver {
                 } else {
                     bitrate = 0
                 }
-                return (rawURL, bitrate)
+                let contentType = ((variant["content_type"] as? String) ?? (variant["type"] as? String) ?? "").lowercased()
+                let pathOnly = rawURL.split(separator: "?").first.map(String.init) ?? rawURL
+                let isMP4 = contentType.contains("mp4") || pathOnly.lowercased().hasSuffix(".mp4")
+                return (rawURL, bitrate, isMP4)
             }
-            if let best = valid.max(by: { $0.1 < $1.1 })?.0 {
-                return best
+            if let bestMP4 = valid.filter(\.isMP4).max(by: { $0.bitrate < $1.bitrate })?.url {
+                return bestMP4
+            }
+            if let bestAny = valid.max(by: { $0.bitrate < $1.bitrate })?.url {
+                return bestAny
             }
         }
         if let nestedVideo = object["video"] as? [String: Any], let best = bestVideoVariant(in: nestedVideo) {

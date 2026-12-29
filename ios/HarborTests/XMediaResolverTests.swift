@@ -95,4 +95,47 @@ struct XMediaResolverTests {
         #expect(images.first?.mediaURL.contains("name=orig") == true)
         #expect(videos.first?.mediaKind == .video)
     }
+
+    @Test func parsesQuoteTweetVideoAndPrefersMp4Variants() throws {
+        let fxJson = """
+        {
+          "tweet": {
+            "author": { "screen_name": "quoter" },
+            "media": {},
+            "quote": {
+              "media": {
+                "videos": [{
+                  "type": "video",
+                  "url": "https://video.twimg.com/amplify_video/55/pl/master.m3u8",
+                  "variants": [
+                    { "bitrate": 0, "content_type": "application/x-mpegURL", "url": "https://video.twimg.com/amplify_video/55/pl/master.m3u8" },
+                    { "bitrate": 832000, "content_type": "video/mp4", "url": "https://video.twimg.com/amplify_video/55/vid/640x360/low.mp4" },
+                    { "bitrate": 2176000, "content_type": "video/mp4", "url": "https://video.twimg.com/amplify_video/55/vid/1280x720/high.mp4" }
+                  ]
+                }]
+              }
+            }
+          }
+        }
+        """.data(using: .utf8)!
+        let fxVideos = try XMediaResolver.parseMedia(statusURL: "https://x.com/quoter/status/55", statusID: "55", data: fxJson, kind: .video)
+        #expect(fxVideos.first?.mediaURL == "https://video.twimg.com/amplify_video/55/vid/1280x720/high.mp4")
+
+        let vxJson = """
+        {
+          "user_name": "Quoter",
+          "media_extended": [],
+          "qrt": {
+            "media_extended": [
+              { "type": "video", "url": "https://video.twimg.com/ext_tw_video/77/vid/dance.mp4" }
+            ]
+          }
+        }
+        """.data(using: .utf8)!
+        let vxVideos = try XMediaResolver.parseMedia(statusURL: "https://fxtwitter.com/quoter/status/77", statusID: "77", data: vxJson, kind: .video)
+        #expect(vxVideos.first?.mediaURL == "https://video.twimg.com/ext_tw_video/77/vid/dance.mp4")
+        #expect(XMediaResolver.isXStatusURL("https://fxtwitter.com/user/status/77"))
+        #expect(XMediaResolver.isXStatusURL("https://vxtwitter.com/user/status/77"))
+        #expect(XMediaResolver.isXStatusURL("https://fixupx.com/user/status/77"))
+    }
 }

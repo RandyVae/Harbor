@@ -167,6 +167,7 @@ extension LinkSourceKind {
     var localizedLabelKey: LocalizedStringKey {
         switch self {
         case .xPost: "X Post"
+        case .bilibili: "Bilibili"
         case .directVideo: "Direct Video"
         case .directAudio: "Direct Audio"
         case .directImage: "Direct Image"

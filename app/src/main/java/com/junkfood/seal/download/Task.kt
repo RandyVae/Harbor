@@ -77,6 +77,10 @@ data class Task(
             val index: Int = 1,
             val thumbnailUrl: String = "",
             val isDirectMedia: Boolean = false,
+            val title: String = "",
+            val backupMediaUrls: List<String> = emptyList(),
+            val referer: String = "",
+            val useChunkedRange: Boolean = false,
         ) : TypeInfo
 
         @Serializable @SerialName("url") data object URL : TypeInfo
@@ -179,24 +183,33 @@ data class Task(
         val mediaKind: XMediaKind? = null,
     ) {
         companion object {
-            fun fromXMedia(task: Task, media: TypeInfo.XMedia): ViewState =
-                ViewState(
+            fun fromXMedia(task: Task, media: TypeInfo.XMedia): ViewState {
+                val isBilibili = media.referer.contains("bilibili.com", ignoreCase = true)
+                return ViewState(
                     url = task.url,
                     title =
-                        buildString {
-                            append(media.author.ifBlank { "X" })
-                            append(" - ")
-                            append(media.statusId)
-                            if (media.index > 1) append(" #${media.index}")
+                        media.title.ifBlank {
+                            buildString {
+                                append(media.author.ifBlank { "X" })
+                                append(" - ")
+                                append(media.statusId)
+                                if (media.index > 1) append(" #${media.index}")
+                            }
                         },
-                    uploader = media.author.ifBlank { "X" },
-                    extractorKey = if (media.isDirectMedia) "Direct media" else "Twitter",
+                    uploader = media.author.ifBlank { if (isBilibili) "BiliBili" else "X" },
+                    extractorKey =
+                        when {
+                            isBilibili -> "BiliBili"
+                            media.isDirectMedia -> "Direct media"
+                            else -> "Twitter"
+                        },
                     thumbnailUrl =
                         media.thumbnailUrl.ifBlank {
                             if (media.mediaKind == XMediaKind.IMAGE) media.mediaUrl else ""
                         }.ifBlank { null },
                     mediaKind = media.mediaKind,
                 )
+            }
 
             fun fromVideoInfo(info: VideoInfo): ViewState {
                 val formats =

@@ -89,8 +89,14 @@ class BilibiliDownloadOptionsTest {
             normalizeBilibiliUrl("http://b23.tv/BV1Fs2WzTEqC"),
         )
         assertEquals(
-            "https://m.bilibili.com/video/BV1Fs2WzTEqC",
+            "https://www.bilibili.com/video/BV1Fs2WzTEqC",
             normalizeBilibiliUrl("https://m.bilibili.com/video/BV1Fs2WzTEqC"),
+        )
+        assertEquals(
+            "https://www.bilibili.com/video/BV1Fs2WzTEqC?p=2",
+            normalizeBilibiliUrl(
+                "https://m.bilibili.com/video/BV1Fs2WzTEqC?share_source=copy_web&buvid=TEST&p=2"
+            ),
         )
         assertEquals(
             "https://www.bilibili.tv/en/video/2045730385",
@@ -109,7 +115,7 @@ class BilibiliDownloadOptionsTest {
             findURLsFromString("【《医闹失败》】 https://b23.tv/BV1Fs2WzTEqC"),
         )
         assertEquals(
-            listOf("https://www.bilibili.com/video/BV1Fs2WzTEqC/?share_source=copy_web"),
+            listOf("https://www.bilibili.com/video/BV1Fs2WzTEqC/"),
             findURLsFromString(
                 "【标题】 https://bilibili.com/video/BV1Fs2WzTEqC/?share_source=copy_web"
             ),
@@ -212,5 +218,92 @@ class BilibiliDownloadOptionsTest {
         val parsedNull = DownloadUtil.jsonFormat.decodeFromString<VideoInfo>(nullSubtitlesJson)
         assertTrue(parsedNull.subtitles.isEmpty())
         assertTrue(parsedNull.automaticCaptions.isEmpty())
+    }
+
+    @Test
+    fun bilibiliMediaResolverExtractsIdentitySignsWbiAndParsesPlayUrl() {
+        val bv = BilibiliMediaResolver.extractVideoIdentity("https://m.bilibili.com/video/BV15gSjz5Eh5?p=2&share_source=copy")
+        assertEquals("BV15gSjz5Eh5", bv?.bvid)
+        assertEquals(2, bv?.page)
+
+        val av = BilibiliMediaResolver.extractVideoIdentity("https://www.bilibili.com/video/av170001/")
+        assertEquals("170001", av?.aid)
+        assertEquals(1, av?.page)
+
+        val mixin =
+            BilibiliMediaResolver.wbiMixinKey(
+                "https://i0.hdslb.com/bfs/wbi/7cd084941338484aae1ad9425b84077c.png",
+                "https://i0.hdslb.com/bfs/wbi/4932caff0ff746eab6f01bf08b70ac45.png",
+            )
+        assertEquals("ea1db124af3c7062474693fa704f4ff8", mixin)
+
+        val signed =
+            BilibiliMediaResolver.signWbiParams(
+                mapOf("bvid" to "BV1ZNfwYWEvZ", "cid" to "12345"),
+                mixinKey = mixin,
+                timestampSec = 1700000000L,
+            )
+        assertTrue(signed.contains("bvid=BV1ZNfwYWEvZ"))
+        assertTrue(signed.contains("w_rid="))
+
+        val viewJson =
+            """
+            {
+              "code": 0,
+              "data": {
+                "bvid": "BV15gSjz5Eh5",
+                "cid": 100,
+                "title": "Dance",
+                "owner": {"name": "UP"},
+                "pic": "http://i0.hdslb.com/cover.jpg",
+                "duration": 180,
+                "pages": [
+                  {"cid": 101, "part": "Part1", "duration": 90},
+                  {"cid": 102, "part": "Part2", "duration": 90}
+                ]
+              }
+            }
+            """
+                .trimIndent()
+        val view = BilibiliMediaResolver.parseViewResponse(viewJson, requestedPage = 2)
+        assertEquals(102L, view?.cid)
+        assertEquals(2, view?.page)
+        assertEquals("https://i0.hdslb.com/cover.jpg", view?.thumbnailUrl)
+        assertEquals("Dance p02 Part2", view?.title)
+
+        val playJson =
+            """
+            {
+              "code": 0,
+              "data": {
+                "durl": [{
+                  "url": "https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/video.mp4",
+                  "backup_url": [
+                    "https://upos-hz-mirrorakam.akamaized.net/upgcxcode/video.mp4",
+                    "http://evil.example.com/bad.mp4"
+                  ]
+                }]
+              }
+            }
+            """
+                .trimIndent()
+        val parsed = BilibiliMediaResolver.parsePlayUrlResponse(playJson)
+        assertEquals("https://upos-sz-mirrorcosov.bilivideo.com/upgcxcode/video.mp4", parsed?.first)
+        assertEquals(
+            listOf("https://upos-hz-mirrorakam.akamaized.net/upgcxcode/video.mp4"),
+            parsed?.second,
+        )
+    }
+
+    @Test
+    fun networkUtilParsesHttpAndSocksProxies() {
+        val http = NetworkUtil.parseProxy("http://127.0.0.1:7890")
+        assertEquals(java.net.Proxy.Type.HTTP, http?.type())
+
+        val socks = NetworkUtil.parseProxy("socks5://127.0.0.1:1080")
+        assertEquals(java.net.Proxy.Type.SOCKS, socks?.type())
+
+        assertNull(NetworkUtil.parseProxy("ftp://127.0.0.1:21"))
+        assertNull(NetworkUtil.parseProxy(""))
     }
 }

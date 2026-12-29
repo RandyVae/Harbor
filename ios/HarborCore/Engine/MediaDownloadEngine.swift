@@ -152,6 +152,7 @@ public final class MediaDownloadEngine {
     private let libraryStore: MediaLibraryStore
     private let settingsStore: HarborSettingsStore
     private let xResolver: XMediaResolver
+    private let bilibiliResolver: BilibiliMediaResolver
     private let webExtractor: DirectWebMediaExtractor
     private let remoteExtractor: RemoteExtractorEngine
     private let mediaProbe: AutoMediaProbe
@@ -180,6 +181,7 @@ public final class MediaDownloadEngine {
         libraryStore: MediaLibraryStore,
         settingsStore: HarborSettingsStore,
         xResolver: XMediaResolver = .shared,
+        bilibiliResolver: BilibiliMediaResolver = .shared,
         webExtractor: DirectWebMediaExtractor = .shared,
         remoteExtractor: RemoteExtractorEngine = .shared,
         mediaProbe: AutoMediaProbe = .shared,
@@ -188,6 +190,7 @@ public final class MediaDownloadEngine {
         self.libraryStore = libraryStore
         self.settingsStore = settingsStore
         self.xResolver = xResolver
+        self.bilibiliResolver = bilibiliResolver
         self.webExtractor = webExtractor
         self.remoteExtractor = remoteExtractor
         self.mediaProbe = mediaProbe
@@ -197,7 +200,7 @@ public final class MediaDownloadEngine {
         config.httpMaximumConnectionsPerHost = 6
         config.timeoutIntervalForRequest = 30
         config.timeoutIntervalForResource = 600
-        config.httpAdditionalHeaders = ["User-Agent": "Harbor-iOS/2.1.3"]
+        config.httpAdditionalHeaders = ["User-Agent": "Harbor-iOS/2.1.5"]
         self.downloadSession = URLSession(configuration: config, delegate: delegateBridge, delegateQueue: nil)
 
         loadQueue()
@@ -205,9 +208,16 @@ public final class MediaDownloadEngine {
 
     // MARK: - Public Queue Actions
 
+    private static func cleanInputURL(_ rawURL: String) -> String {
+        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        return AutoClipboardEngine.extractClipboardLink(from: trimmed)?.url
+            ?? AutoClipboardEngine.extractURLs(from: trimmed).first
+            ?? trimmed
+    }
+
     /// Resolves a URL into previewable media candidates without starting downloads yet.
     public func preview(url rawURL: String, choice: XMediaChoice) async throws -> [ResolvedMediaCandidate] {
-        let cleaned = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = Self.cleanInputURL(rawURL)
         guard let parsed = URL(string: cleaned), parsed.scheme?.lowercased() == "https", parsed.host != nil else {
             throw HarborError.invalidURL
         }
@@ -217,9 +227,9 @@ public final class MediaDownloadEngine {
     /// Resolves and enqueues one or more downloads for a URL.
     @discardableResult
     public func enqueueURL(_ rawURL: String, choice: XMediaChoice = .auto) -> UUID {
-        let trimmed = rawURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = Self.cleanInputURL(rawURL)
         let cleaned = settingsStore.settings.stripTrackingParameters
-            ? (XMediaResolver.canonicalStatusURL(from: trimmed) ?? trimmed)
+            ? (XMediaResolver.canonicalStatusURL(from: trimmed) ?? BilibiliMediaResolver.normalizeURL(trimmed))
             : trimmed
 
         let initialKind = choice.targetMediaKind ?? AutoMediaKind.classify(urlString: cleaned) ?? .video
@@ -259,7 +269,10 @@ public final class MediaDownloadEngine {
                 isAnimatedGifMP4: candidate.isAnimatedGifMP4,
                 isHLS: candidate.isHLS,
                 suggestedExtension: candidate.suggestedExtension,
-                status: .queued
+                status: .queued,
+                backupMediaURLs: candidate.backupMediaURLs,
+                httpHeaders: candidate.httpHeaders,
+                requiresChunkedRange: candidate.requiresChunkedRange
             )
             tasks.insert(record, at: 0)
             saveQueue()
@@ -326,6 +339,9 @@ public final class MediaDownloadEngine {
                 task.isAnimatedGifMP4 = first.isAnimatedGifMP4
                 task.isHLS = first.isHLS
                 task.suggestedExtension = first.suggestedExtension
+                task.backupMediaURLs = first.backupMediaURLs
+                task.httpHeaders = first.httpHeaders
+                task.requiresChunkedRange = first.requiresChunkedRange
                 task.status = .queued
             }
             activeJobs.removeValue(forKey: taskID)
@@ -345,7 +361,10 @@ public final class MediaDownloadEngine {
                         isAnimatedGifMP4: extra.isAnimatedGifMP4,
                         isHLS: extra.isHLS,
                         suggestedExtension: extra.suggestedExtension,
-                        status: .queued
+                        status: .queued,
+                        backupMediaURLs: extra.backupMediaURLs,
+                        httpHeaders: extra.httpHeaders,
+                        requiresChunkedRange: extra.requiresChunkedRange
                     )
                     tasks.insert(record, at: 0)
                 }
@@ -368,6 +387,11 @@ public final class MediaDownloadEngine {
                 return try await xResolver.resolve(url: url, kind: overrideKind)
             }
             return try await xResolver.resolveAll(url: url)
+        }
+
+        // 1b. Native Bilibili progressive MP4 resolver (with 8 MB Range chunked downloads)
+        if BilibiliMediaResolver.isBilibiliURL(url) {
+            return try await bilibiliResolver.resolve(url: url)
         }
 
         // 2. Direct HTTPS media URL or probe
@@ -461,11 +485,25 @@ public final class MediaDownloadEngine {
             let finalExt: String
             if record.isHLS {
                 let hlsTemp = HarborPaths.stagingDirectory.appendingPathComponent("\(UUID().uuidString).mp4")
-                try await exportHLS(from: mediaURL, to: hlsTemp, taskID: record.id)
+                try await exportHLS(from: mediaURL, headers: record.httpHeaders, to: hlsTemp, taskID: record.id)
                 finalTempURL = hlsTemp
                 finalExt = "mp4"
+            } else if record.requiresChunkedRange {
+                let mirrorURLs = ([mediaURLString] + record.backupMediaURLs).compactMap { URL(string: $0) }
+                finalTempURL = try await downloadChunkedWithProgress(
+                    urls: mirrorURLs,
+                    headers: record.httpHeaders,
+                    to: stagingFile,
+                    taskID: record.id
+                )
+                finalExt = record.suggestedExtension
             } else {
-                finalTempURL = try await downloadWithProgress(from: mediaURL, to: stagingFile, taskID: record.id)
+                finalTempURL = try await downloadWithProgress(
+                    from: mediaURL,
+                    headers: record.httpHeaders,
+                    to: stagingFile,
+                    taskID: record.id
+                )
                 finalExt = record.suggestedExtension
             }
 
@@ -565,9 +603,114 @@ public final class MediaDownloadEngine {
         }
     }
 
-    private func downloadWithProgress(from url: URL, to destination: URL, taskID: UUID) async throws -> URL {
+    private func downloadChunkedWithProgress(
+        urls: [URL],
+        headers: [String: String],
+        to destination: URL,
+        taskID: UUID
+    ) async throws -> URL {
+        let chunkSize: Int64 = 8 * 1024 * 1024
+        var lastError: Error?
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 30
+        config.timeoutIntervalForResource = 180
+        let chunkSession = URLSession(configuration: config)
+        defer { chunkSession.finishTasksAndInvalidate() }
+
+        for candidateURL in urls {
+            try? FileManager.default.removeItem(at: destination)
+            FileManager.default.createFile(atPath: destination.path, contents: nil)
+            do {
+                let handle = try FileHandle(forWritingTo: destination)
+                defer { try? handle.close() }
+                var offset: Int64 = 0
+                var totalBytes: Int64?
+                var lastSample = CFAbsoluteTimeGetCurrent()
+                var lastBytes: Int64 = 0
+                var smoothedSpeed: Double = 0
+
+                while totalBytes == nil || offset < (totalBytes ?? 0) {
+                    if Task.isCancelled { throw HarborError.canceled }
+                    let end = totalBytes.map { min(offset + chunkSize - 1, $0 - 1) } ?? (offset + chunkSize - 1)
+                    var request = URLRequest(url: candidateURL)
+                    for (k, v) in headers { request.setValue(v, forHTTPHeaderField: k) }
+                    request.setValue("bytes=\(offset)-\(end)", forHTTPHeaderField: "Range")
+
+                    let (data, response) = try await chunkSession.data(for: request)
+                    guard let http = response as? HTTPURLResponse else {
+                        throw HarborError.networkFailure("Invalid chunked response.")
+                    }
+                    guard http.statusCode == 206 || http.statusCode == 200 else {
+                        throw HarborError.invalidResponse(http.statusCode, candidateURL.host ?? "CDN")
+                    }
+                    if let contentRange = http.value(forHTTPHeaderField: "Content-Range"),
+                       let totalStr = contentRange.split(separator: "/").last,
+                       let parsedTotal = Int64(totalStr), parsedTotal > 0 {
+                        totalBytes = parsedTotal
+                    } else if http.statusCode == 200, http.expectedContentLength > 0 {
+                        totalBytes = http.expectedContentLength
+                    }
+                    guard !data.isEmpty else {
+                        throw HarborError.networkFailure("Received empty media chunk.")
+                    }
+                    try handle.write(contentsOf: data)
+                    offset += Int64(data.count)
+                    if http.statusCode == 200 && totalBytes == nil {
+                        totalBytes = offset
+                    }
+
+                    let now = CFAbsoluteTimeGetCurrent()
+                    let elapsed = now - lastSample
+                    if elapsed >= 0.1 || offset == totalBytes {
+                        let instant = elapsed > 0 ? Double(offset - lastBytes) / elapsed : 0
+                        smoothedSpeed = smoothedSpeed == 0 ? instant : (smoothedSpeed * 0.6 + instant * 0.4)
+                        lastSample = now
+                        lastBytes = offset
+                        let progress = totalBytes.map { min(max(Double(offset) / Double($0), 0), 1) } ?? 0
+                        let writtenSnapshot = offset
+                        let totalSnapshot = totalBytes
+                        let speedSnapshot = smoothedSpeed
+                        await MainActor.run {
+                            self.updateTask(id: taskID) { task in
+                                if case .downloading = task.status {
+                                    task.status = .downloading(
+                                        progress: progress,
+                                        bytesWritten: writtenSnapshot,
+                                        totalBytes: totalSnapshot,
+                                        bytesPerSecond: speedSnapshot
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                return destination
+            } catch is CancellationError {
+                try? FileManager.default.removeItem(at: destination)
+                throw HarborError.canceled
+            } catch HarborError.canceled {
+                try? FileManager.default.removeItem(at: destination)
+                throw HarborError.canceled
+            } catch {
+                lastError = error
+                try? FileManager.default.removeItem(at: destination)
+            }
+        }
+        throw lastError ?? HarborError.networkFailure("All Bilibili mirrors failed.")
+    }
+
+    private func downloadWithProgress(
+        from url: URL,
+        headers: [String: String] = [:],
+        to destination: URL,
+        taskID: UUID
+    ) async throws -> URL {
         try await withCheckedThrowingContinuation { continuation in
-            let downloadTask = downloadSession.downloadTask(with: url)
+            var request = URLRequest(url: url)
+            for (k, v) in headers {
+                request.setValue(v, forHTTPHeaderField: k)
+            }
+            let downloadTask = downloadSession.downloadTask(with: request)
             delegateBridge.register(
                 taskID: downloadTask.taskIdentifier,
                 destination: destination,
@@ -595,8 +738,14 @@ public final class MediaDownloadEngine {
         }
     }
 
-    private func exportHLS(from url: URL, to destination: URL, taskID: UUID) async throws {
-        let asset = AVURLAsset(url: url)
+    private func exportHLS(
+        from url: URL,
+        headers: [String: String] = [:],
+        to destination: URL,
+        taskID: UUID
+    ) async throws {
+        let options: [String: Any] = headers.isEmpty ? [:] : ["AVURLAssetHTTPHeaderFieldsKey": headers]
+        let asset = AVURLAsset(url: url, options: options)
         guard let exporter = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetHighestQuality) else {
             throw HarborError.transcodeFailed("HLS export session could not be created.")
         }

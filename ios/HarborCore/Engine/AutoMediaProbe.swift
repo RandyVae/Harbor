@@ -56,18 +56,24 @@ public enum AutoMediaKind {
     /// Classifies a URL for instant UI feedback while typing or pasting.
     public static func detectSourceKind(urlString: String) -> LinkSourceKind {
         let trimmed = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let components = URLComponents(string: trimmed),
+        let candidate = AutoClipboardEngine.extractClipboardLink(from: trimmed)?.url
+            ?? AutoClipboardEngine.extractURLs(from: trimmed).first
+            ?? trimmed
+        guard let components = URLComponents(string: candidate),
               components.scheme?.lowercased() == "https",
               let host = components.host?.lowercased(), !host.isEmpty else {
             return .invalid
         }
-        if XMediaResolver.isXStatusURL(trimmed) {
+        if XMediaResolver.isXStatusURL(candidate) {
             return .xPost
+        }
+        if BilibiliMediaResolver.isBilibiliURL(candidate) {
+            return .bilibili
         }
         if components.path.lowercased().hasSuffix(".m3u8") {
             return .hlsStream
         }
-        if let kind = classify(urlString: trimmed) {
+        if let kind = classify(urlString: candidate) {
             switch kind {
             case .video: return .directVideo
             case .audio: return .directAudio
@@ -122,7 +128,8 @@ public actor AutoMediaProbe {
         guard let url = URL(string: urlString),
               let host = url.host?.lowercased(),
               url.scheme?.lowercased() == "https",
-              AutoMediaKind.isPublicMediaHost(host) else {
+              AutoMediaKind.isPublicMediaHost(host),
+              !BilibiliMediaResolver.isBilibiliPageHost(host) else {
             return nil
         }
 

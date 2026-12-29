@@ -327,7 +327,19 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
             val resolution = runCatching {
                 explicitKind
                     ?.takeIf { it == XMediaKind.IMAGE }
-                    ?.let { XMediaResolver.resolve(url, it) } ?: XMediaResolver.resolveAll(url)
+                    ?.let {
+                        XMediaResolver.resolve(
+                            url,
+                            it,
+                            proxyEnabled = preferences.proxy,
+                            proxyUrl = preferences.proxyUrl,
+                        )
+                    }
+                    ?: XMediaResolver.resolveAll(
+                        url,
+                        proxyEnabled = preferences.proxy,
+                        proxyUrl = preferences.proxyUrl,
+                    )
             }
             if (explicitKind == XMediaKind.IMAGE && resolution.isFailure) {
                 withContext(Dispatchers.Main) {
@@ -356,7 +368,21 @@ class DownloadDialogViewModel(private val downloader: DownloaderV2) : ViewModel(
                                 Task(url = url, type = item, preferences = preferences)
                             )
                         }
-                    if (media.any { it.mediaKind == XMediaKind.VIDEO }) {
+                    val videos = media.filter { it.mediaKind == XMediaKind.VIDEO }
+                    if (videos.size > 1) {
+                        val videoIndex = com.junkfood.seal.download.xVideoIndexFromPath(url)
+                        val selected =
+                            if (videoIndex != null && videoIndex in 1..videos.size) {
+                                listOf(videos[videoIndex - 1])
+                            } else {
+                                videos
+                            }
+                        selected.forEach { item ->
+                            downloader.enqueue(
+                                Task(url = url, type = item, preferences = videoPreferences)
+                            )
+                        }
+                    } else if (videos.size == 1) {
                         downloader.enqueue(Task(url = url, preferences = videoPreferences))
                     }
                 }

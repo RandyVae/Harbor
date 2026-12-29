@@ -5,6 +5,19 @@ All notable changes (starting from v1.7.3) to stable releases will be documented
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Harbor 2.1.5] - 2026-12-29
+
+### Fixed
+
+- **Android & iOS Bilibili dual-engine reliability**:
+  - Canonicalize `m.bilibili.com` → `www.bilibili.com` and `m.bilibili.tv` → `www.bilibili.tv`, strip mobile share tracking parameters (`buvid`, `share_*`, `vd_source`, `spm_id_from`, etc.) while keeping `p`/`bvid`/`aid`/`t`, and pre-resolve `b23.tv` / `bili2233.cn` redirects before invoking `yt-dlp`.
+  - Add native `BilibiliMediaResolver` (both Android Kotlin and iOS Swift 6 actor) using `finger/spi` (`buvid3`/`buvid4`), `x/web-interface/view`, and WBI-signed `x/player/wbi/playurl` (`fnval=1&platform=html5&high_quality=1`) progressive MP4 streams with 8 MB bounded HTTP `Range` chunked downloads and automatic backup CDN mirror failover.
+  - On Android, add `App.ensureRuntimeReady()` and a `ReentrantReadWriteLock` (`withYtDlpReadLock` / `withYtDlpWriteLock`) so downloads never race async `YoutubeDL.init()`/`FFmpeg.init()` or background `yt-dlp` updates; relax metadata fetch to `-R 3 --socket-timeout 15` and Bilibili downloads to `--retries 10 --fragment-retries 10 --socket-timeout 20`; trigger native Bilibili fallback on both metadata-fetch and download-stage failures.
+  - On iOS, add native Bilibili URL detection (`LinkSourceKind.bilibili`), share caption extraction (without clipboard write-back), skip WAF `412` probes in `AutoMediaProbe`, and pass per-candidate HTTP headers (`Referer`, `User-Agent`) into both chunked/progressive downloads and `AVURLAsset` HLS exports.
+- **Android & iOS X/Twitter reliability**:
+  - Reorder X metadata cascade to `FxTwitter` → `VxTwitter` → `X syndication` (avoiding current `HTTP 403` on syndication), support `fxtwitter.com` / `vxtwitter.com` / `fixupx.com` / `fixvx.com` mirror hosts, parse quote-tweet media (`tweet.quote.media` / `qrt.media_extended`), and pick highest-bitrate MP4 from `variants` (preferring `.mp4` over `.m3u8`, supporting syndication `src`).
+  - On Android, add proxy-aware `NetworkUtil.clientFor(...)` (supporting `http`/`https`/`socks5`/`socks4` proxies with optional auth) for X/Bilibili resolvers and direct media downloads; enqueue multi-video X posts individually in `autoDownloadXPost`; relax `XVideoFallback` to support `/video/N`, proxy, resolution/compatibility presets, and private mode; add download-stage fallback in `DownloaderV2` and direct OkHttp streaming for progressive `video.twimg.com` MP4s.
+
 ## [Harbor 2.1.4] - 2026-12-28
 
 ### Fixed

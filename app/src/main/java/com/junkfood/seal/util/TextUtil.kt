@@ -79,7 +79,7 @@ private val X_STATUS_PATH_PATTERN =
 
 private val BARE_X_URL_PATTERN =
     Regex(
-        "(?<![\\w@./:=?&])(?:(?:www|mobile|m)\\.)?(?:x|twitter)\\.com/[^\\s<>\\\"']+",
+        "(?<![\\w@./:=?&])(?:(?:www|mobile|m)\\.)?(?:x|twitter|fxtwitter|vxtwitter|fixupx|fixvx)\\.com/[^\\s<>\\\"']+",
         RegexOption.IGNORE_CASE,
     )
 
@@ -93,6 +93,33 @@ private fun String.matchesDomain(domain: String): Boolean {
     val normalized = lowercase().trimEnd('.')
     return normalized == domain || normalized.endsWith(".$domain")
 }
+
+private val BILIBILI_TRACKING_PARAMS =
+    setOf(
+        "buvid",
+        "share_source",
+        "share_medium",
+        "share_plat",
+        "share_session_id",
+        "share_tag",
+        "share_from",
+        "vd_source",
+        "spm_id_from",
+        "from_spmid",
+        "unique_k",
+        "mid",
+        "up_id",
+        "timestamp",
+        "plat_id",
+        "is_story_h5",
+        "bbid",
+        "ts",
+        "share_times",
+        "csource",
+    )
+
+internal fun isBilibiliShortHost(host: String): Boolean =
+    host.matchesDomain("b23.tv") || host.matchesDomain("bili2233.cn")
 
 internal fun isBilibiliPageHost(host: String): Boolean =
     host.matchesDomain("bilibili.com") ||
@@ -124,23 +151,34 @@ internal fun normalizeBilibiliUrl(candidate: String): String {
     if (!isBilibiliPageHost(host)) return candidate
     val targetHost =
         when (host) {
-            "bilibili.com" -> "www.bilibili.com"
-            "bilibili.tv" -> "www.bilibili.tv"
+            "bilibili.com",
+            "m.bilibili.com" -> "www.bilibili.com"
+            "bilibili.tv",
+            "m.bilibili.tv" -> "www.bilibili.tv"
             else -> host
         }
     val upgradeToHttps = url.scheme == "http" && url.port == 80
     val targetScheme = if (upgradeToHttps) "https" else url.scheme
     val targetPort = if (upgradeToHttps) 443 else url.port
-    if (targetScheme == url.scheme && targetHost == url.host && targetPort == url.port) {
+    val stripTracking =
+        (targetHost == "www.bilibili.com" || targetHost == "www.bilibili.tv") &&
+            url.queryParameterNames.any { it.lowercase() in BILIBILI_TRACKING_PARAMS }
+    if (
+        targetScheme == url.scheme &&
+            targetHost == url.host &&
+            targetPort == url.port &&
+            !stripTracking
+    ) {
         return candidate
     }
-    return url
-        .newBuilder()
-        .scheme(targetScheme)
-        .host(targetHost)
-        .port(targetPort)
-        .build()
-        .toString()
+    val builder =
+        url.newBuilder().scheme(targetScheme).host(targetHost).port(targetPort)
+    if (stripTracking) {
+        url.queryParameterNames
+            .filter { it.lowercase() in BILIBILI_TRACKING_PARAMS }
+            .forEach { builder.removeAllQueryParameters(it) }
+    }
+    return builder.build().toString()
 }
 
 fun String.isNumberInRange(range: IntRange): Boolean = this.isNumberInRange(range.first, range.last)

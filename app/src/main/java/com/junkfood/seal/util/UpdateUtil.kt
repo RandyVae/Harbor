@@ -71,17 +71,20 @@ object UpdateUtil {
                     else -> YoutubeDL.UpdateChannel.STABLE
                 }
 
-            YoutubeDL.getInstance()
-                .updateYoutubeDL(appContext = context, updateChannel = channel)
-                .also {
-                    if (it == YoutubeDL.UpdateStatus.DONE) {
-                        YoutubeDL.getInstance().version(context)?.let {
-                            PreferenceUtil.encodeString(YT_DLP_VERSION, it)
+            App.ensureRuntimeReady()
+            App.withYtDlpWriteLock {
+                YoutubeDL.getInstance()
+                    .updateYoutubeDL(appContext = context, updateChannel = channel)
+                    .also {
+                        if (it == YoutubeDL.UpdateStatus.DONE) {
+                            YoutubeDL.getInstance().version(context)?.let {
+                                PreferenceUtil.encodeString(YT_DLP_VERSION, it)
+                            }
                         }
+                        val now = System.currentTimeMillis()
+                        YT_DLP_UPDATE_TIME.updateLong(now)
                     }
-                    val now = System.currentTimeMillis()
-                    YT_DLP_UPDATE_TIME.updateLong(now)
-                }
+            }
         }
 
     internal fun Release.parsedVersion(): Version {

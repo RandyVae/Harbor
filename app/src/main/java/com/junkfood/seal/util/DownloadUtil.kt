@@ -120,7 +120,17 @@ object DownloadUtil {
         downloadPreferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<YoutubeDLInfo> =
         YoutubeDL.runCatching {
-            val normalizedUrl = normalizeBilibiliUrl(playlistURL)
+            App.ensureRuntimeReady()
+            val normalizedUrl =
+                if (isBilibiliUrl(playlistURL)) {
+                    BilibiliMediaResolver.resolveCanonicalUrl(
+                        playlistURL,
+                        proxyEnabled = downloadPreferences.proxy,
+                        proxyUrl = downloadPreferences.proxyUrl,
+                    )
+                } else {
+                    normalizeBilibiliUrl(playlistURL)
+                }
             ToastUtil.makeToastSuspend(context.getString(R.string.fetching_playlist_info))
             val request = YoutubeDLRequest(normalizedUrl)
             with(request) {
@@ -128,8 +138,8 @@ object DownloadUtil {
                 addOption("--flat-playlist")
                 addOption("--dump-single-json")
                 addOption("-o", BASENAME)
-                addOption("-R", "1")
-                addOption("--socket-timeout", "5")
+                addOption("-R", "3")
+                addOption("--socket-timeout", "15")
                 downloadPreferences.run {
                     if (extractAudio) {
                         addOption("-x")
@@ -149,7 +159,7 @@ object DownloadUtil {
                     }
                 }
             }
-            execute(request, normalizedUrl).out.run {
+            App.withYtDlpReadLock { execute(request, normalizedUrl) }.out.run {
                 val playlistInfo = jsonFormat.decodeFromString<PlaylistResult>(this)
                 if (playlistInfo.type != "playlist") {
                     jsonFormat.decodeFromString<VideoInfo>(this)
@@ -163,8 +173,9 @@ object DownloadUtil {
         taskKey: String? = null,
     ): Result<VideoInfo> =
         request.runCatching {
+            App.ensureRuntimeReady()
             val response: YoutubeDLResponse =
-                YoutubeDL.getInstance().execute(request, taskKey, null)
+                App.withYtDlpReadLock { YoutubeDL.getInstance().execute(request, taskKey, null) }
             jsonFormat.decodeFromString(response.out)
         }
 
@@ -176,7 +187,16 @@ object DownloadUtil {
         preferences: DownloadPreferences = DownloadPreferences.createFromPreferences(),
     ): Result<VideoInfo> {
         with(preferences) {
-            val normalizedUrl = normalizeBilibiliUrl(url)
+            val normalizedUrl =
+                if (isBilibiliUrl(url)) {
+                    BilibiliMediaResolver.resolveCanonicalUrl(
+                        url,
+                        proxyEnabled = proxy,
+                        proxyUrl = proxyUrl,
+                    )
+                } else {
+                    normalizeBilibiliUrl(url)
+                }
             val request =
                 YoutubeDLRequest(normalizedUrl).apply {
                     addOption(
@@ -215,9 +235,9 @@ object DownloadUtil {
                         addOption("--dump-single-json")
                         addOption("--no-playlist")
                     }
-                    addOption("-R", "1")
+                    addOption("-R", "3")
                     addOption("--no-warnings")
-                    addOption("--socket-timeout", "5")
+                    addOption("--socket-timeout", "15")
                 }
             return getVideoInfo(request, taskKey)
         }
@@ -826,6 +846,9 @@ object DownloadUtil {
 
                             bilibiliHttpChunkSize(isBilibili)?.let { chunkSize ->
                                 addOption("--http-chunk-size", chunkSize)
+                                addOption("--retries", "10")
+                                addOption("--fragment-retries", "10")
+                                addOption("--socket-timeout", "20")
                             }
 
                             if (shouldUseAria2c(aria2cEnabled = aria2c, isBilibiliRequest = isBilibili)) {
@@ -919,12 +942,15 @@ object DownloadUtil {
                             }
                         }
                         .runCatching {
-                            YoutubeDL.getInstance()
-                                .execute(
-                                    request = this,
-                                    processId = taskId,
-                                    callback = progressCallback,
-                                )
+                            App.ensureRuntimeReady()
+                            App.withYtDlpReadLock {
+                                YoutubeDL.getInstance()
+                                    .execute(
+                                        request = this,
+                                        processId = taskId,
+                                        callback = progressCallback,
+                                    )
+                            }
                         }
                         .onFailure { th ->
                             return if (
@@ -1018,6 +1044,8 @@ object DownloadUtil {
                             taskId = taskId,
                             progressCallback = progressCallback,
                             allowExternalHost = media.isDirectMedia,
+                            proxyEnabled = preferences.proxy,
+                            proxyUrl = preferences.proxyUrl,
                         )
                     XMediaKind.GIF ->
                         if (media.isDirectMedia) {
@@ -1028,6 +1056,8 @@ object DownloadUtil {
                                 taskId = taskId,
                                 progressCallback = progressCallback,
                                 allowExternalHost = true,
+                                proxyEnabled = preferences.proxy,
+                                proxyUrl = preferences.proxyUrl,
                             )
                         } else {
                             downloadXVideo(
@@ -1040,14 +1070,25 @@ object DownloadUtil {
                             )
                         }
                     XMediaKind.VIDEO ->
-                        downloadXVideo(
-                            media = media,
-                            baseName = baseName,
-                            outputDirectory = stagingDirectory,
-                            taskId = taskId,
-                            preferences = preferences,
-                            progressCallback = progressCallback,
-                        )
+                        if (media.useChunkedRange) {
+                            downloadChunkedMedia(
+                                media = media,
+                                baseName = baseName,
+                                outputDirectory = stagingDirectory,
+                                taskId = taskId,
+                                preferences = preferences,
+                                progressCallback = progressCallback,
+                            )
+                        } else {
+                            downloadXVideo(
+                                media = media,
+                                baseName = baseName,
+                                outputDirectory = stagingDirectory,
+                                taskId = taskId,
+                                preferences = preferences,
+                                progressCallback = progressCallback,
+                            )
+                        }
                 }
 
             when {
@@ -1111,11 +1152,13 @@ object DownloadUtil {
         media: Task.TypeInfo.XMedia,
         paths: List<String>,
     ) {
+        val isBilibili = media.referer.contains("bilibili.com", ignoreCase = true)
         val historyUrl =
-            if (!media.isDirectMedia && media.statusId.all(Char::isDigit) && media.statusId.isNotEmpty()) {
-                "https://x.com/i/status/${media.statusId}"
-            } else {
-                media.mediaUrl
+            when {
+                isBilibili -> media.referer.ifBlank { media.mediaUrl }
+                !media.isDirectMedia && media.statusId.all(Char::isDigit) && media.statusId.isNotEmpty() ->
+                    "https://x.com/i/status/${media.statusId}"
+                else -> media.mediaUrl
             }
         paths.forEach { savedPath ->
             val thumbnail =
@@ -1127,12 +1170,17 @@ object DownloadUtil {
             DatabaseUtil.insertInfo(
                 DownloadedVideoInfo(
                     id = 0,
-                    videoTitle = savedPath.getFileName(),
-                    videoAuthor = media.author.ifBlank { "X" },
+                    videoTitle = media.title.ifBlank { savedPath.getFileName() },
+                    videoAuthor = media.author.ifBlank { if (isBilibili) "BiliBili" else "X" },
                     videoUrl = historyUrl,
                     thumbnailUrl = thumbnail,
                     videoPath = savedPath,
-                    extractor = if (media.isDirectMedia) "Direct media" else "Twitter",
+                    extractor =
+                        when {
+                            isBilibili -> "BiliBili"
+                            media.isDirectMedia -> "Direct media"
+                            else -> "Twitter"
+                        },
                 )
             )
         }
@@ -1183,6 +1231,8 @@ object DownloadUtil {
         taskId: String,
         progressCallback: ((Float, Long, String) -> Unit)?,
         allowExternalHost: Boolean,
+        proxyEnabled: Boolean = false,
+        proxyUrl: String = "",
     ): File {
         val url = mediaUrl.toHttpUrlOrNull() ?: error("The image URL is invalid.")
         check(url.isHttps) { "Images must be downloaded over HTTPS." }
@@ -1192,10 +1242,16 @@ object DownloadUtil {
         val requestBuilder =
             Request.Builder()
                 .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android) HarborDownloader/2.0")
+                .header("User-Agent", "Mozilla/5.0 (Linux; Android) HarborDownloader/2.1")
         if (!allowExternalHost) requestBuilder.header("Referer", "https://x.com/")
         val request = requestBuilder.build()
-        val call = xMediaClient.newCall(request)
+        val client =
+            if (proxyEnabled && proxyUrl.isNotBlank()) {
+                NetworkUtil.clientFor(proxyEnabled = true, proxyUrl = proxyUrl, callTimeoutSec = 45)
+            } else {
+                xMediaClient
+            }
+        val call = client.newCall(request)
         xMediaCalls[taskId] = call
         try {
             call.execute().use { response ->
@@ -1248,6 +1304,103 @@ object DownloadUtil {
         }
     }
 
+    private fun downloadChunkedMedia(
+        media: Task.TypeInfo.XMedia,
+        baseName: String,
+        outputDirectory: File,
+        taskId: String,
+        preferences: DownloadPreferences,
+        progressCallback: ((Float, Long, String) -> Unit)?,
+    ): File {
+        val candidates = (listOf(media.mediaUrl) + media.backupMediaUrls).distinct()
+        val client =
+            NetworkUtil.clientFor(
+                proxyEnabled = preferences.proxy,
+                proxyUrl = preferences.proxyUrl,
+                connectTimeoutSec = 10,
+                readTimeoutSec = 30,
+                callTimeoutSec = 180,
+            )
+        val chunkSize = 8L * 1024L * 1024L
+        var lastError: Exception? = null
+        val outputFile = File(outputDirectory, "$baseName.mp4")
+
+        for (candidateUrl in candidates) {
+            val parsed = candidateUrl.toHttpUrlOrNull() ?: continue
+            if (!parsed.isHttps || !isPublicMediaHost(parsed.host)) continue
+            try {
+                outputFile.delete()
+                var offset = 0L
+                var totalBytes = -1L
+                outputFile.outputStream().use { output ->
+                    while (totalBytes < 0L || offset < totalBytes) {
+                        val end =
+                            if (totalBytes > 0L) minOf(offset + chunkSize - 1L, totalBytes - 1L)
+                            else offset + chunkSize - 1L
+                        val reqBuilder =
+                            Request.Builder()
+                                .url(parsed)
+                                .header("User-Agent", BilibiliMediaResolver.DESKTOP_USER_AGENT)
+                                .header("Range", "bytes=$offset-$end")
+                        if (media.referer.isNotBlank()) {
+                            reqBuilder.header("Referer", media.referer)
+                        }
+                        val call = client.newCall(reqBuilder.build())
+                        xMediaCalls[taskId] = call
+                        try {
+                            call.execute().use { response ->
+                                check(response.code == 206 || response.code == 200) {
+                                    "Chunked download failed (HTTP ${response.code})."
+                                }
+                                val contentRange = response.header("Content-Range")
+                                if (contentRange != null && "/" in contentRange) {
+                                    contentRange.substringAfterLast('/').toLongOrNull()?.let {
+                                        if (it > 0L) totalBytes = it
+                                    }
+                                } else if (response.code == 200) {
+                                    val len = response.body.contentLength()
+                                    if (len > 0L) totalBytes = len
+                                }
+                                val buffer = ByteArray(128 * 1024)
+                                var chunkRead = 0L
+                                response.body.byteStream().use { input ->
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        output.write(buffer, 0, count)
+                                        offset += count
+                                        chunkRead += count
+                                        if (totalBytes > 0L) {
+                                            progressCallback?.invoke(
+                                                (offset * 100f / totalBytes).coerceIn(0f, 100f),
+                                                offset,
+                                                "${offset / 1024 / 1024} MB / ${totalBytes / 1024 / 1024} MB",
+                                            )
+                                        }
+                                    }
+                                }
+                                check(chunkRead > 0L) { "Received empty media chunk." }
+                                if (response.code == 200 && totalBytes < 0L) {
+                                    totalBytes = offset
+                                }
+                            }
+                        } finally {
+                            xMediaCalls.remove(taskId, call)
+                        }
+                    }
+                }
+                check(outputFile.isFile && outputFile.length() > 0L) {
+                    "Downloaded Bilibili file is empty."
+                }
+                return outputFile
+            } catch (e: Exception) {
+                lastError = e
+                outputFile.delete()
+            }
+        }
+        throw lastError ?: IllegalStateException("All media download mirrors failed.")
+    }
+
     private fun downloadXVideo(
         media: Task.TypeInfo.XMedia,
         baseName: String,
@@ -1261,11 +1414,71 @@ object DownloadUtil {
         if (media.isDirectMedia) {
             check(isPublicMediaHost(mediaUrl.host)) { "The video host is not allowed." }
         }
+        // Fast, reliable direct HTTP download for progressive X MP4 streams.
+        if (
+            media.mediaKind == XMediaKind.VIDEO &&
+                !media.isDirectMedia &&
+                mediaUrl.host == "video.twimg.com" &&
+                mediaUrl.encodedPath.endsWith(".mp4", ignoreCase = true)
+        ) {
+            val directAttempt = runCatching {
+                val client =
+                    NetworkUtil.clientFor(
+                        proxyEnabled = preferences.proxy,
+                        proxyUrl = preferences.proxyUrl,
+                        connectTimeoutSec = 10,
+                        readTimeoutSec = 30,
+                        callTimeoutSec = 180,
+                    )
+                val req =
+                    Request.Builder()
+                        .url(mediaUrl)
+                        .header("User-Agent", BilibiliMediaResolver.DESKTOP_USER_AGENT)
+                        .header("Referer", media.referer.ifBlank { "https://x.com/" })
+                        .build()
+                val call = client.newCall(req)
+                xMediaCalls[taskId] = call
+                val outputFile = File(outputDirectory, "$baseName.mp4")
+                try {
+                    call.execute().use { response ->
+                        check(response.isSuccessful) {
+                            "Direct X video download failed (HTTP ${response.code})."
+                        }
+                        val totalBytes = response.body.contentLength()
+                        outputFile.outputStream().use { output ->
+                            response.body.byteStream().use { input ->
+                                val buffer = ByteArray(128 * 1024)
+                                var downloaded = 0L
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    output.write(buffer, 0, count)
+                                    downloaded += count
+                                    if (totalBytes > 0L) {
+                                        progressCallback?.invoke(
+                                            (downloaded * 100f / totalBytes).coerceIn(0f, 100f),
+                                            downloaded,
+                                            "${downloaded / 1024 / 1024} MB / ${totalBytes / 1024 / 1024} MB",
+                                        )
+                                    }
+                                }
+                                check(downloaded > 0L) { "Empty X video stream." }
+                            }
+                        }
+                    }
+                    return outputFile
+                } finally {
+                    xMediaCalls.remove(taskId, call)
+                    if (!outputFile.exists() || outputFile.length() == 0L) outputFile.delete()
+                }
+            }
+            if (directAttempt.isSuccess) return directAttempt.getOrThrow()
+        }
         val request =
             YoutubeDLRequest(media.mediaUrl).apply {
                 addOption("--no-playlist")
                 addOption("--no-mtime")
-                addOption("--socket-timeout", "15")
+                addOption("--socket-timeout", "20")
                 if (!media.isDirectMedia) addOption("--add-header", "Referer:https://x.com/")
                 addOption("-o", File(outputDirectory, "$baseName.%(ext)s").absolutePath)
                 if (media.mediaKind == XMediaKind.GIF) addOption("--recode-video", "gif")
@@ -1273,7 +1486,8 @@ object DownloadUtil {
                 if (preferences.proxy) enableProxy(preferences.proxyUrl)
                 if (preferences.forceIpv4) addOption("-4")
             }
-        YoutubeDL.getInstance().execute(request, taskId, progressCallback)
+        App.ensureRuntimeReady()
+        App.withYtDlpReadLock { YoutubeDL.getInstance().execute(request, taskId, progressCallback) }
         return outputDirectory.listFiles()?.firstOrNull {
             it.isFile &&
                 it.length() > 0 &&
@@ -1288,7 +1502,9 @@ object DownloadUtil {
     }
 
     private fun Task.TypeInfo.XMedia.fileBaseName(titleOverride: String): String {
-        val defaultName = "${author.ifBlank { "X" }}-$statusId" + if (index > 1) "-$index" else ""
+        val defaultName =
+            if (this.title.isNotBlank()) "${this.title} [$statusId]"
+            else "${author.ifBlank { "X" }}-$statusId" + if (index > 1) "-$index" else ""
         val requestedName =
             titleOverride.ifBlank { defaultName } +
                 if (titleOverride.isNotBlank() && index > 1) "-$index" else ""
@@ -1411,8 +1627,11 @@ object DownloadUtil {
 
         return try {
             runCatching {
-                YoutubeDL.getInstance()
-                    .execute(request = request, processId = taskId, callback = progressCallback)
+                App.ensureRuntimeReady()
+                App.withYtDlpReadLock {
+                    YoutubeDL.getInstance()
+                        .execute(request = request, processId = taskId, callback = progressCallback)
+                }
             }
         } finally {
             configFile.delete()
@@ -1461,24 +1680,30 @@ object DownloadUtil {
             try {
                 runCatching {
                         val response =
-                            YoutubeDL.getInstance().execute(request = request, processId = taskId) {
-                                progress,
-                                _,
-                                text ->
-                                NotificationUtil.makeNotificationForCustomCommand(
-                                    notificationId = notificationId,
-                                    taskId = taskId,
-                                    progress = progress.toInt(),
-                                    templateName = template.name,
-                                    taskUrl = url,
-                                    text = text,
-                                )
-                                Downloader.updateTaskOutput(
-                                    template = template,
-                                    url = url,
-                                    line = text,
-                                    progress = progress,
-                                )
+                            App.run {
+                                ensureRuntimeReady()
+                                withYtDlpReadLock {
+                                    YoutubeDL.getInstance()
+                                        .execute(request = request, processId = taskId) {
+                                            progress,
+                                            _,
+                                            text ->
+                                            NotificationUtil.makeNotificationForCustomCommand(
+                                                notificationId = notificationId,
+                                                taskId = taskId,
+                                                progress = progress.toInt(),
+                                                templateName = template.name,
+                                                taskUrl = url,
+                                                text = text,
+                                            )
+                                            Downloader.updateTaskOutput(
+                                                template = template,
+                                                url = url,
+                                                line = text,
+                                                progress = progress,
+                                            )
+                                        }
+                                }
                             }
                         onTaskEnded(template, url, response.out + "\n" + response.err)
                     }
